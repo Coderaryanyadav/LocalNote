@@ -63,6 +63,7 @@ fn main() {
             commands::restore_revision,
             commands::backup_database,
             commands::import_markdown_folder,
+            commands::local_ai_request,
         ])
         .run(tauri::generate_context!())
         .expect("error while running LocalNote desktop application");

@@ -14,6 +14,11 @@ interface AILabScreenProps {
   onToast: (message: string) => void;
 }
 
+interface ProbeState {
+  status: "checking" | "verified" | "online-no-reply" | "offline";
+  detail: string;
+}
+
 export function AILabScreen({ models, selectedModelId, onSelectModel, onToast }: AILabScreenProps) {
   const [temperature, setTemperature] = useState<number>(() => {
     const raw = window.localStorage.getItem("ln:ai-temp");
@@ -25,31 +30,66 @@ export function AILabScreen({ models, selectedModelId, onSelectModel, onToast }:
   });
 
   const [checking, setChecking] = useState(false);
-  const [ollamaOnline, setOllamaOnline] = useState<boolean | null>(null);
-  const [lmStudioOnline, setLmStudioOnline] = useState<boolean | null>(null);
+  const [ollamaProbe, setOllamaProbe] = useState<ProbeState>({ status: "checking", detail: "Checking…" });
+  const [lmStudioProbe, setLmStudioProbe] = useState<ProbeState>({ status: "checking", detail: "Checking…" });
   const [liveModels, setLiveModels] = useState<LocalModel[]>([]);
+
+  const verifyProvider = useCallback(
+    async (
+      provider: ReturnType<typeof createOllamaProvider>,
+      setProbe: (p: ProbeState) => void,
+    ): Promise<LocalModel[]> => {
+      const health = await provider.checkHealth(2000);
+      if (!health.online) {
+        setProbe({ status: "offline", detail: "Offline" });
+        return [];
+      }
+      const discovered = await provider.listModels(3000).catch(() => []);
+      const chatModels = discovered.filter((m) => !m.id.toLowerCase().includes("embedding"));
+      const testModel = chatModels[0]?.id ?? discovered[0]?.id;
+      if (!testModel) {
+        setProbe({ status: "online-no-reply", detail: "Online (no models)" });
+        return discovered;
+      }
+      setProbe({ status: "checking", detail: `Testing ${testModel}…` });
+      const t0 = performance.now();
+      try {
+        const reply = await provider.chat(
+          {
+            model: testModel,
+            messages: [{ role: "user", content: "Reply with OK only." }],
+            temperature: 0,
+          },
+          15000,
+        );
+        const ms = Math.round(performance.now() - t0);
+        if (reply.trim().length > 0) {
+          setProbe({ status: "verified", detail: `Verified · ${ms}ms` });
+        } else {
+          setProbe({ status: "online-no-reply", detail: "Empty response" });
+        }
+      } catch (err) {
+        setProbe({
+          status: "online-no-reply",
+          detail: err instanceof Error ? `Error: ${err.message}` : "Test prompt failed",
+        });
+      }
+      return discovered;
+    },
+    [],
+  );
 
   const probeRuntimes = useCallback(async () => {
     setChecking(true);
-    const ollama = createOllamaProvider();
-    const lmstudio = createLMStudioProvider();
-    const [oHealth, lHealth] = await Promise.all([
-      ollama.checkHealth(2000),
-      lmstudio.checkHealth(2000),
+    setOllamaProbe({ status: "checking", detail: "Checking…" });
+    setLmStudioProbe({ status: "checking", detail: "Checking…" });
+    const [oModels, lModels] = await Promise.all([
+      verifyProvider(createOllamaProvider(), setOllamaProbe),
+      verifyProvider(createLMStudioProvider(), setLmStudioProbe),
     ]);
-    setOllamaOnline(oHealth.online);
-    setLmStudioOnline(lHealth.online);
-
-    const discovered: LocalModel[] = [];
-    if (oHealth.online) {
-      discovered.push(...(await ollama.listModels(3000).catch(() => [])));
-    }
-    if (lHealth.online) {
-      discovered.push(...(await lmstudio.listModels(3000).catch(() => [])));
-    }
-    setLiveModels(discovered);
+    setLiveModels([...lModels, ...oModels]);
     setChecking(false);
-  }, []);
+  }, [verifyProvider]);
 
   useEffect(() => {
     probeRuntimes();
@@ -77,7 +117,7 @@ export function AILabScreen({ models, selectedModelId, onSelectModel, onToast }:
           <div>
             <h1 className="screen-title">AI Lab &amp; Model Manager</h1>
             <p className="screen-subtitle">
-              Local-only runtimes (127.0.0.1) — Ollama &amp; LM Studio discovery.
+              Local-only runtimes (127.0.0.1) — sends a live test prompt to verify responses.
             </p>
           </div>
           <button
@@ -87,37 +127,37 @@ export function AILabScreen({ models, selectedModelId, onSelectModel, onToast }:
             onClick={probeRuntimes}
           >
             {checking ? <RefreshCw size={14} className="spin" /> : <Cpu size={14} />}
-            <span>{checking ? "Checking…" : "Refresh runtimes"}</span>
+            <span>{checking ? "Verifying…" : "Refresh & verify"}</span>
           </button>
         </div>
 
         <div className="ln-grid-2">
-          <div className="ln-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div className="ln-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
             <div>
               <div style={{ fontWeight: 600 }}>Ollama</div>
               <div className="ln-stat-label">http://127.0.0.1:11434</div>
             </div>
-            <span className={`ln-badge${ollamaOnline ? " ln-badge--accent" : ""}`}>
-              {ollamaOnline === null ? "Checking…" : ollamaOnline ? "Online" : "Offline"}
+            <span className={`ln-badge${ollamaProbe.status === "verified" ? " ln-badge--accent" : ollamaProbe.status === "online-no-reply" ? " ln-badge--warning" : ""}`}>
+              {ollamaProbe.detail}
             </span>
           </div>
-          <div className="ln-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div className="ln-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
             <div>
               <div style={{ fontWeight: 600 }}>LM Studio</div>
               <div className="ln-stat-label">http://127.0.0.1:1234</div>
             </div>
-            <span className={`ln-badge${lmStudioOnline ? " ln-badge--accent" : ""}`}>
-              {lmStudioOnline === null ? "Checking…" : lmStudioOnline ? "Online" : "Offline"}
+            <span className={`ln-badge${lmStudioProbe.status === "verified" ? " ln-badge--accent" : lmStudioProbe.status === "online-no-reply" ? " ln-badge--warning" : ""}`}>
+              {lmStudioProbe.detail}
             </span>
           </div>
         </div>
 
-        {ollamaOnline === false && lmStudioOnline === false ? (
+        {ollamaProbe.status === "offline" && lmStudioProbe.status === "offline" ? (
           <div className="ln-notice">
             <AlertCircle size={15} />
             <span>
-              No local runtime detected right now. Start Ollama or LM Studio on localhost and click{" "}
-              <strong>Refresh runtimes</strong> to load real installed models.
+              No local runtime detected right now. Start LM Studio or Ollama on localhost and click{" "}
+              <strong>Refresh &amp; verify</strong>.
             </span>
           </div>
         ) : null}

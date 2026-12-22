@@ -290,3 +290,41 @@ pub fn import_markdown_folder(
     let vault_root = resolve_workspace_root(&state.db, &workspace_id)?;
     fs_import_markdown_folder(Path::new(&source_dir), Path::new(&vault_root)).map_err(map_err)
 }
+
+/// Loopback-only HTTP proxy for local AI servers (Ollama / LM Studio) so WKWebView CORS
+/// never blocks requests to http://127.0.0.1:1234 or http://127.0.0.1:11434.
+#[tauri::command]
+pub fn local_ai_request(
+    method: String,
+    url: String,
+    body: Option<String>,
+    timeout_secs: Option<u64>,
+) -> Result<String, ErrorPayload> {
+    let allowed = url.starts_with("http://127.0.0.1:1234/")
+        || url.starts_with("http://127.0.0.1:11434/")
+        || url.starts_with("http://localhost:1234/")
+        || url.starts_with("http://localhost:11434/");
+    if !allowed {
+        return Err(ErrorPayload {
+            code: "UNSAFE_ENDPOINT",
+            message: format!("Blocked non-local AI endpoint: {url}"),
+        });
+    }
+    let timeout = timeout_secs.unwrap_or(30).min(120).to_string();
+    let mut cmd = std::process::Command::new("curl");
+    cmd.args(["-sS", "--max-time", &timeout, "-X", &method, &url]);
+    if let Some(payload) = body {
+        cmd.args(["-H", "Content-Type: application/json", "-d", &payload]);
+    }
+    let output = cmd.output().map_err(|e| ErrorPayload {
+        code: "IO_ERROR",
+        message: format!("failed to run local AI request: {e}"),
+    })?;
+    if !output.status.success() {
+        return Err(ErrorPayload {
+            code: "AI_UNREACHABLE",
+            message: String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        });
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).to_string())
+}
