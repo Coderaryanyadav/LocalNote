@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lattice — Tasks &amp; Calendar</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col bg-light-surface text-light-on-surface">
+    <header class="h-10 shrink-0 bg-light-surface-container border-b border-light-outline-variant px-gutter-md flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <button id="btn-toggle-rail" type="button" aria-label="Toggle navigation rail" class="inline-flex items-center justify-center w-7 h-7 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_right</span>
+        </button>
+        <div class="flex items-center gap-gutter-xs shrink-0">
+          <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">hub</span>
+          <span class="font-title text-title-sm text-light-on-surface">Lattice</span>
+        </div>
+        <span class="text-light-outline-variant" aria-hidden="true">/</span>
+        <span class="font-label text-label-md text-light-on-surface">Tasks &amp; Calendar</span>
+      </div>
+      <div class="flex items-center gap-gutter-sm">
+        <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">Tue, Dec 22, 2026</span>
+        <button id="btn-add-task" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-xs bg-light-primary text-light-on-primary font-label text-label-sm hover:opacity-90">
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">add</span>
+          <span>New task</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="flex-1 flex min-h-0 overflow-hidden">
+      <nav id="global-rail" aria-label="Global navigation" class="w-[48px] shrink-0 bg-light-surface-container border-r border-light-outline-variant flex flex-col justify-between py-gutter-sm px-gutter-xs">
+        <ul class="flex flex-col gap-gutter-2xs" role="list">
+          <li><button type="button" title="Home" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">home</span><span hidden class="rail-label font-label text-label-md truncate">Home</span></button></li>
+          <li><button type="button" title="Workspace" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">folder_open</span><span hidden class="rail-label font-label text-label-md truncate">Workspace</span></button></li>
+          <li><button type="button" title="Projects" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">workspaces</span><span hidden class="rail-label font-label text-label-md truncate">Projects</span></button></li>
+          <li><button type="button" title="Tasks & Calendar" aria-current="page" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs bg-light-primary-container text-light-on-primary-container"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">check_box</span><span hidden class="rail-label font-label text-label-md truncate">Tasks</span></button></li>
+          <li><button type="button" title="Calendar" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">calendar_today</span><span hidden class="rail-label font-label text-label-md truncate">Calendar</span></button></li>
+          <li><button type="button" title="Knowledge Graph" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">scatter_plot</span><span hidden class="rail-label font-label text-label-md truncate">Knowledge Graph</span></button></li>
+          <li><button type="button" title="Whiteboard" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">draw</span><span hidden class="rail-label font-label text-label-md truncate">Whiteboard</span></button></li>
+          <li><button type="button" title="Audio" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">mic</span><span hidden class="rail-label font-label text-label-md truncate">Audio</span></button></li>
+          <li><button type="button" title="AI Lab" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">science</span><span hidden class="rail-label font-label text-label-md truncate">AI Lab</span></button></li>
+        </ul>
+        <div class="pt-gutter-sm border-t border-light-outline-variant">
+          <button type="button" title="Settings" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">settings</span><span hidden class="rail-label font-label text-label-md truncate">Settings</span></button>
+        </div>
+      </nav>
+
+      <!-- Left: Unified Task Manager + AI-Detected Action Items -->
+      <main class="flex-1 min-w-0 overflow-y-auto px-gutter-xl py-gutter-lg flex flex-col gap-gutter-xl bg-light-surface">
+        <!-- AI-Detected Action Items Banner -->
+        <section aria-label="AI-detected action items" class="p-gutter-md rounded-md bg-light-primary-container border border-light-outline-variant flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">neurology</span>
+              <h2 class="font-title text-title-sm text-light-on-primary-container">AI-Detected Action Items from Recent Notes</h2>
+            </div>
+            <span class="font-mono text-mono-xs text-light-on-primary-container tabular-nums">2 pending review</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between gap-gutter-md bg-light-surface-container-lowest px-gutter-md py-gutter-xs rounded-xs border border-light-outline-variant">
+              <span class="font-body text-body-sm text-light-on-surface">Compare SM-2 ease factor against FSRS-4.5 stability decay on 30-day dataset <span class="font-mono text-mono-xs text-light-on-surface-variant">(from 2026-12-21 Research Log.md)</span></span>
+              <button type="button" class="btn-accept-ai px-gutter-sm py-0.5 rounded-xs bg-light-primary text-light-on-primary font-label text-label-sm shrink-0">Accept task</button>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-md bg-light-surface-container-lowest px-gutter-md py-gutter-xs rounded-xs border border-light-outline-variant">
+              <span class="font-body text-body-sm text-light-on-surface">Review REM theta phase modulation notes before Friday seminar <span class="font-mono text-mono-xs text-light-on-surface-variant">(from Study Notes)</span></span>
+              <button type="button" class="btn-accept-ai px-gutter-sm py-0.5 rounded-xs bg-light-primary text-light-on-primary font-label text-label-sm shrink-0">Accept task</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Unified Task List -->
+        <section aria-label="Task list">
+          <div class="flex items-center justify-between mb-gutter-sm">
+            <h1 class="font-headline text-headline-sm text-light-on-surface">Tasks &amp; Recurring Schedule</h1>
+            <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">4 active · 2 recurring</span>
+          </div>
+          <div class="border border-light-outline-variant rounded-md bg-light-surface-container-lowest overflow-hidden">
+            <ul id="task-list" class="divide-y divide-light-outline-variant" role="list">
+              <li class="px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-md">
+                <label class="flex items-center gap-gutter-sm min-w-0 cursor-pointer">
+                  <input type="checkbox" class="rounded-xs text-light-primary focus:ring-light-primary">
+                  <span class="font-body text-body-md text-light-on-surface truncate">TASK-104: Benchmark FSRS stability decay on 30-day dataset</span>
+                </label>
+                <div class="flex items-center gap-gutter-sm shrink-0">
+                  <span class="px-gutter-xs py-0.5 rounded-xs bg-light-surface-container font-mono text-mono-xs text-light-on-surface-variant">Cognitive Lab</span>
+                  <span class="font-mono text-mono-xs text-light-primary tabular-nums">Dec 24</span>
+                </div>
+              </li>
+              <li class="px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-md">
+                <label class="flex items-center gap-gutter-sm min-w-0 cursor-pointer">
+                  <input type="checkbox" class="rounded-xs text-light-primary focus:ring-light-primary">
+                  <span class="font-body text-body-md text-light-on-surface truncate">Daily spaced-repetition review queue (24 cards due)</span>
+                </label>
+                <div class="flex items-center gap-gutter-sm shrink-0">
+                  <span class="px-gutter-xs py-0.5 rounded-xs bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-xs">Recurring · Daily</span>
+                  <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">Today 18:00</span>
+                </div>
+              </li>
+              <li class="px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-md">
+                <label class="flex items-center gap-gutter-sm min-w-0 cursor-pointer">
+                  <input type="checkbox" checked class="rounded-xs text-light-primary focus:ring-light-primary">
+                  <span class="font-body text-body-md text-light-on-surface-variant line-through truncate">Verify local Qwen-2.5-14B Q4_K_M context sync latency</span>
+                </label>
+                <div class="flex items-center gap-gutter-sm shrink-0">
+                  <span class="px-gutter-xs py-0.5 rounded-xs bg-success-container text-on-success-container font-mono text-mono-xs">Done</span>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </section>
+      </main>
+
+      <!-- Right: Calendar Month & Day Schedule -->
+      <aside aria-label="Calendar" class="w-[340px] shrink-0 bg-light-surface-container-low border-l border-light-outline-variant p-gutter-md flex flex-col gap-gutter-lg overflow-y-auto">
+        <div>
+          <div class="flex items-center justify-between mb-gutter-sm">
+            <h2 class="font-title text-title-sm text-light-on-surface">December 2026</h2>
+            <span class="font-mono text-mono-xs text-light-on-surface-variant">Local Calendar</span>
+          </div>
+          <div class="grid grid-cols-7 gap-1 text-center font-mono text-mono-xs tabular-nums">
+            <span class="text-light-on-surface-variant py-1">Mo</span><span class="text-light-on-surface-variant py-1">Tu</span><span class="text-light-on-surface-variant py-1">We</span><span class="text-light-on-surface-variant py-1">Th</span><span class="text-light-on-surface-variant py-1">Fr</span><span class="text-light-on-surface-variant py-1">Sa</span><span class="text-light-on-surface-variant py-1">Su</span>
+            <span class="py-1 text-light-on-surface-variant">21</span>
+            <span class="py-1 rounded-xs bg-light-primary text-light-on-primary font-medium">22</span>
+            <span class="py-1 rounded-xs hover:bg-light-surface-container">23</span>
+            <span class="py-1 rounded-xs bg-light-primary-container text-light-on-primary-container">24</span>
+            <span class="py-1 rounded-xs hover:bg-light-surface-container">25</span>
+            <span class="py-1 rounded-xs hover:bg-light-surface-container">26</span>
+            <span class="py-1 rounded-xs hover:bg-light-surface-container">27</span>
+          </div>
+        </div>
+
+        <div class="pt-gutter-md border-t border-light-outline-variant flex flex-col gap-gutter-sm">
+          <h3 class="font-label text-label-sm text-light-on-surface-variant">Today · Dec 22</h3>
+          <div class="p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant">
+            <span class="font-mono text-mono-xs text-light-primary tabular-nums">10:00 – 11:30</span>
+            <p class="font-label text-label-md text-light-on-surface mt-0.5">MIT 9.01 Lecture 12 Synthesis</p>
+          </div>
+          <div class="p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant">
+            <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">18:00 – 18:30</span>
+            <p class="font-label text-label-md text-light-on-surface mt-0.5">Recurring: FSRS-4.5 Review Queue</p>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="h-7 shrink-0 bg-light-surface-container border-t border-light-outline-variant px-gutter-md flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md">
+        <span class="inline-flex items-center gap-1.5 font-mono text-mono-xs text-light-on-surface"><span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span><span>Qwen-2.5-14B (Q4_K_M)</span></span>
+        <span class="text-light-outline-variant" aria-hidden="true">|</span>
+        <span class="font-mono text-mono-xs text-light-primary tabular-nums">Context: Synced (12 ms)</span>
+      </div>
+      <span class="inline-flex items-center gap-1 font-mono text-mono-xs text-on-success-container bg-success-container px-1.5 py-0.5 rounded-xs"><span class="material-symbols-outlined text-[12px]" aria-hidden="true">cloud_off</span><span>Offline</span></span>
+    </footer>
+  </div>
+  <script>
+    const rail = document.getElementById('global-rail');
+    document.getElementById('btn-toggle-rail').addEventListener('click', () => {
+      const c = rail.classList.contains('w-[48px]');
+      rail.classList.toggle('w-[48px]', !c);
+      rail.classList.toggle('w-[172px]', c);
+      document.querySelectorAll('.rail-label').forEach(el => { el.hidden = !c; });
+    });
+    document.querySelectorAll('.btn-accept-ai').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const text = btn.previousElementSibling.textContent;
+        document.getElementById('task-list').insertAdjacentHTML('afterbegin', `<li class="px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-md bg-light-primary-container/30"><label class="flex items-center gap-gutter-sm min-w-0"><input type="checkbox" class="rounded-xs text-light-primary"><span class="font-body text-body-md text-light-on-surface truncate">${text}</span></label><span class="font-mono text-mono-xs text-light-primary">Added</span></li>`);
+        btn.closest('div').remove();
+      });
+    });
+  </script>
+</body>
+</html>

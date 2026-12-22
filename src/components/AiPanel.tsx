@@ -1,0 +1,377 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  Check,
+  ChevronDown,
+  Cpu,
+  FileText,
+  History,
+  Info,
+  ListChecks,
+  PanelRight,
+  Plus,
+  Send,
+  Sparkles,
+} from "lucide-react";
+import {
+  SAMPLE_SUGGESTIONS,
+  type Conversation,
+  type ModelOption,
+  type SourceRef,
+} from "../data/sample";
+import { Tooltip } from "./Tooltip";
+import { useDismiss } from "../lib/hooks";
+
+interface AiPanelProps {
+  width: number;
+  models: ModelOption[];
+  selectedModelId: string;
+  onSelectModel: (id: string) => void;
+  conversations: Conversation[];
+  activeConversationId: string;
+  onSelectConversation: (id: string) => void;
+  onNewConversation: () => void;
+  onSendMessage: (text: string) => void;
+  activeDocTitle: string;
+  onOpenDoc: (id: string) => void;
+  onClose: () => void;
+  onToast: (message: string) => void;
+}
+
+function SourceChip({
+  source,
+  onOpenDoc,
+  onToast,
+}: {
+  source: SourceRef;
+  onOpenDoc: (id: string) => void;
+  onToast: (message: string) => void;
+}) {
+  const label = source.docId ? `Open source: ${source.title}` : `Sample task source: ${source.title}`;
+  return (
+    <Tooltip label={label} side="top">
+      <button
+        type="button"
+        className="ln-chip ai-source-chip"
+        data-testid={`source-chip-${source.id}`}
+        onClick={() => {
+          if (source.docId) {
+            onOpenDoc(source.docId);
+            onToast(`Opened source: ${source.title}`);
+          } else {
+            onToast(`Task source: ${source.title} (sample data)`);
+          }
+        }}
+      >
+        {source.kind === "note" ? <FileText size={12} /> : <ListChecks size={12} />}
+        <span>{source.title}</span>
+      </button>
+    </Tooltip>
+  );
+}
+
+export function AiPanel({
+  width,
+  models,
+  selectedModelId,
+  onSelectModel,
+  conversations,
+  activeConversationId,
+  onSelectConversation,
+  onNewConversation,
+  onSendMessage,
+  activeDocTitle,
+  onOpenDoc,
+  onClose,
+  onToast,
+}: AiPanelProps) {
+  const [input, setInput] = useState("");
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const [historyMenuOpen, setHistoryMenuOpen] = useState(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
+
+  const modelRef = useDismiss(modelMenuOpen, () => setModelMenuOpen(false));
+  const historyRef = useDismiss(historyMenuOpen, () => setHistoryMenuOpen(false));
+
+  const model = models.find((m) => m.id === selectedModelId) ?? models[0];
+  const conversation =
+    conversations.find((c) => c.id === activeConversationId) ?? conversations[0];
+
+  useEffect(() => {
+    const el = messagesRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [conversation?.id, conversation?.messages.length]);
+
+  function send() {
+    const text = input.trim();
+    if (!text) return;
+    onSendMessage(text);
+    setInput("");
+  }
+
+  function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      send();
+    }
+  }
+
+  function applySuggestion(prompt: string) {
+    setInput(prompt);
+    inputRef.current?.focus();
+  }
+
+  return (
+    <aside className="ai-panel" aria-label="AI assistant preview" style={{ width }}>
+      <header className="ai-header">
+        <span className="ai-header-title">
+          <Sparkles size={15} />
+          AI Assistant
+        </span>
+        <Tooltip label="Sample data only. No AI engine is connected.">
+          <span className="ln-badge ln-badge--warning" data-testid="ai-sample-badge">
+            Preview
+          </span>
+        </Tooltip>
+        <span className="spacer" />
+        <Tooltip label="Collapse AI panel" shortcut="⌘J">
+          <button
+            type="button"
+            className="ln-btn ln-btn--ghost ln-btn--icon ln-btn--sm"
+            aria-label="Collapse AI panel"
+            data-testid="ai-close"
+            onClick={onClose}
+          >
+            <PanelRight size={16} />
+          </button>
+        </Tooltip>
+      </header>
+
+      <div className="ai-demo-note" role="note">
+        <Info size={12} />
+        <span>Preview data · AI engine not connected in this phase</span>
+      </div>
+
+      <div className="ai-selectors">
+        <div className="ai-selector-row">
+          <span className="ai-selector-label">Model</span>
+          <div className="popover-wrap" style={{ flex: 1 }} ref={modelRef}>
+            <button
+              type="button"
+              className="ai-select-btn"
+              aria-haspopup="menu"
+              aria-expanded={modelMenuOpen}
+              aria-label={`Model: ${model.label}`}
+              data-testid="model-selector"
+              onClick={() => setModelMenuOpen((v) => !v)}
+            >
+              <Cpu size={14} />
+              <span className="ai-select-label">{model.label}</span>
+              <span className="ai-model-meta">{model.meta}</span>
+              <ChevronDown size={13} />
+            </button>
+            {modelMenuOpen ? (
+              <div className="ln-menu popover popover-left popover-wide" role="menu" aria-label="Models">
+                <div className="ln-menu-label">Local models (sample)</div>
+                {models.map((option) => {
+                  const active = option.id === model.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={active}
+                      className="ln-menu-item"
+                      data-testid={`model-${option.id}`}
+                      onClick={() => {
+                        onSelectModel(option.id);
+                        setModelMenuOpen(false);
+                      }}
+                    >
+                      <Cpu size={15} />
+                      <span className="menu-item-text">
+                        <span className="menu-item-title">{option.label}</span>
+                        <span className="menu-item-desc">{option.meta}</span>
+                      </span>
+                      {active ? <Check size={15} className="menu-check" /> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="ai-selector-row">
+          <span className="ai-selector-label">Chat</span>
+          <div className="popover-wrap" style={{ flex: 1 }} ref={historyRef}>
+            <button
+              type="button"
+              className="ai-select-btn"
+              aria-haspopup="menu"
+              aria-expanded={historyMenuOpen}
+              aria-label={`Conversation history: ${conversation?.title ?? "No conversation"}`}
+              data-testid="conversation-selector"
+              onClick={() => setHistoryMenuOpen((v) => !v)}
+            >
+              <History size={14} />
+              <span className="ai-select-label">{conversation?.title ?? "No conversation"}</span>
+              <ChevronDown size={13} />
+            </button>
+            {historyMenuOpen ? (
+              <div
+                className="ln-menu popover popover-left popover-wide"
+                role="menu"
+                aria-label="Conversation history"
+              >
+                <div className="ln-menu-label">Conversation history (sample)</div>
+                {conversations.map((item) => {
+                  const active = item.id === conversation?.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={active}
+                      className="ln-menu-item"
+                      data-testid={`conversation-${item.id}`}
+                      onClick={() => {
+                        onSelectConversation(item.id);
+                        setHistoryMenuOpen(false);
+                      }}
+                    >
+                      <History size={14} />
+                      <span className="menu-item-text">
+                        <span className="menu-item-title">{item.title}</span>
+                        <span className="menu-item-desc">{item.updatedLabel}</span>
+                      </span>
+                      {active ? <Check size={15} className="menu-check" /> : null}
+                    </button>
+                  );
+                })}
+                <div className="ln-menu-sep" />
+                <button
+                  type="button"
+                  className="ln-menu-item"
+                  data-testid="new-conversation-menu"
+                  onClick={() => {
+                    onNewConversation();
+                    setHistoryMenuOpen(false);
+                  }}
+                >
+                  <Plus size={15} />
+                  New conversation
+                </button>
+              </div>
+            ) : null}
+          </div>
+          <Tooltip label="New conversation">
+            <button
+              type="button"
+              className="ln-btn ln-btn--ghost ln-btn--icon ln-btn--sm"
+              aria-label="New conversation"
+              data-testid="new-conversation"
+              onClick={onNewConversation}
+            >
+              <Plus size={15} />
+            </button>
+          </Tooltip>
+        </div>
+      </div>
+
+      <div className="ai-context-card" data-testid="context-status">
+        <div className="ai-context-top">
+          <span className="status-dot status-dot--success" />
+          <span>Context synced</span>
+          <span className="ln-badge">Preview</span>
+        </div>
+        <div className="ai-context-detail">
+          <FileText size={12} />
+          <span>
+            {activeDocTitle || "No active document"} · Thesis · 2 tasks due
+          </span>
+        </div>
+      </div>
+
+      <div className="ai-messages" ref={messagesRef} aria-label="Conversation messages">
+        {conversation?.messages.map((message) =>
+          message.role === "user" ? (
+            <div key={message.id} className="ai-msg-user">
+              {message.content}
+            </div>
+          ) : (
+            <div key={message.id} className="ai-msg-assistant">
+              <div className="ai-msg-head">
+                <Sparkles size={12} />
+                <span>Assistant preview</span>
+                {message.isPreview ? <span className="ln-badge">Sample</span> : null}
+              </div>
+              <p className="ai-msg-text">{message.content}</p>
+              {message.sources && message.sources.length > 0 ? (
+                <div className="ai-sources">
+                  <span className="ai-sources-label">Sources</span>
+                  <div className="ai-source-list">
+                    {message.sources.map((source) => (
+                      <SourceChip
+                        key={source.id}
+                        source={source}
+                        onOpenDoc={onOpenDoc}
+                        onToast={onToast}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ),
+        )}
+      </div>
+
+      <div className="ai-suggestions">
+        <div className="ai-suggest-label">Suggested actions</div>
+        <div className="ai-suggest-list">
+          {SAMPLE_SUGGESTIONS.map((action) => (
+            <button
+              key={action.id}
+              type="button"
+              className="ln-chip"
+              data-testid={`suggestion-${action.id}`}
+              onClick={() => applySuggestion(action.prompt)}
+            >
+              {action.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="ai-composer">
+        <textarea
+          ref={inputRef}
+          className="ai-input"
+          rows={2}
+          placeholder="Ask about the active note…"
+          aria-label="Message the AI assistant preview"
+          data-testid="ai-input"
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+          onKeyDown={handleComposerKeyDown}
+        />
+        <div className="ai-composer-foot">
+          <span className="ai-composer-hint">Preview only · Enter to send</span>
+          <Tooltip label="Send message" side="top">
+            <button
+              type="button"
+              className="ln-btn ln-btn--primary ln-btn--icon ln-btn--sm"
+              aria-label="Send message"
+              data-testid="ai-send"
+              disabled={input.trim() === ""}
+              onClick={send}
+            >
+              <Send size={14} />
+            </button>
+          </Tooltip>
+        </div>
+      </div>
+    </aside>
+  );
+}

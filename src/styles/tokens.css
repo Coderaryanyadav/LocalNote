@@ -1,0 +1,247 @@
+/* ==========================================================================
+   LocalNote Design Tokens — "Ink & Paper"
+   Single source of truth for color, type, space, radius, shadow and motion.
+   Light theme is the default. Dark theme applies with [data-theme="dark"]
+   on the root element. The app resolves "system" to light or dark in JS.
+
+   Naming: --ln-<group>-<name>
+   Components must use these tokens only. No hard-coded colors.
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* ---------- Typography ---------- */
+  --ln-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter",
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ln-font-mono: ui-monospace, "SF Mono", SFMono-Regular, "JetBrains Mono",
+    Menlo, Consolas, monospace;
+  --ln-font-serif: "New York", ui-serif, Georgia, "Times New Roman", serif;
+
+  /* Type scale: size / line height pairs */
+  --ln-text-2xs: 0.6875rem; /* 11px */
+  --ln-leading-2xs: 1rem; /* 16px */
+  --ln-text-xs: 0.75rem; /* 12px */
+  --ln-leading-xs: 1.125rem; /* 18px */
+  --ln-text-sm: 0.8125rem; /* 13px — default UI text */
+  --ln-leading-sm: 1.25rem; /* 20px */
+  --ln-text-base: 0.875rem; /* 14px — editor body */
+  --ln-leading-base: 1.375rem; /* 22px */
+  --ln-text-md: 1rem; /* 16px */
+  --ln-leading-md: 1.5rem; /* 24px */
+  --ln-text-lg: 1.25rem; /* 20px */
+  --ln-leading-lg: 1.75rem; /* 28px */
+  --ln-text-xl: 1.5rem; /* 24px */
+  --ln-leading-xl: 2rem; /* 32px */
+  --ln-text-2xl: 2rem; /* 32px */
+  --ln-leading-2xl: 2.5rem; /* 40px */
+
+  --ln-weight-regular: 400;
+  --ln-weight-medium: 500;
+  --ln-weight-semibold: 600;
+  --ln-weight-bold: 700;
+
+  --ln-tracking-tight: -0.015em;
+  --ln-tracking-normal: 0;
+  --ln-tracking-wide: 0.06em;
+
+  /* ---------- Spacing (4px base) ---------- */
+  --ln-space-0: 0;
+  --ln-space-1: 4px;
+  --ln-space-2: 8px;
+  --ln-space-3: 12px;
+  --ln-space-4: 16px;
+  --ln-space-5: 20px;
+  --ln-space-6: 24px;
+  --ln-space-8: 32px;
+  --ln-space-10: 40px;
+  --ln-space-12: 48px;
+  --ln-space-16: 64px;
+
+  /* ---------- Radii (compact; avoid pill-shaped cards) ---------- */
+  --ln-radius-xs: 3px;
+  --ln-radius-sm: 4px;
+  --ln-radius-md: 6px;
+  --ln-radius-lg: 8px;
+  --ln-radius-xl: 12px;
+  --ln-radius-full: 999px;
+
+  /* ---------- Layout metrics ---------- */
+  --ln-rail-width: 48px;
+  --ln-sidebar-width: 264px;
+  --ln-right-panel-width: 360px;
+  --ln-topbar-height: 40px;
+  --ln-tabbar-height: 34px;
+  --ln-statusbar-height: 24px;
+  --ln-control-sm: 28px;
+  --ln-control-md: 32px;
+  --ln-control-lg: 36px;
+  --ln-icon-sm: 14px;
+  --ln-icon-md: 16px;
+  --ln-icon-lg: 20px;
+  --ln-focus-ring-width: 2px;
+  --ln-focus-ring-offset: 2px;
+
+  /* ---------- Motion ---------- */
+  --ln-duration-instant: 80ms;
+  --ln-duration-fast: 120ms;
+  --ln-duration-normal: 180ms;
+  --ln-duration-slow: 240ms;
+  --ln-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ln-ease-out: cubic-bezier(0, 0, 0.2, 1);
+
+  /* ---------- Z-index ---------- */
+  --ln-z-dropdown: 100;
+  --ln-z-sticky: 150;
+  --ln-z-tooltip: 200;
+  --ln-z-modal: 300;
+  --ln-z-toast: 400;
+
+  /* ---------- Colors: surfaces (light) ---------- */
+  --ln-color-bg: #f5f3ee;
+  --ln-color-bg-subtle: #efebe4;
+  --ln-color-surface: #ffffff;
+  --ln-color-surface-raised: #ffffff;
+  --ln-color-surface-sunken: #faf8f4;
+  --ln-color-surface-hover: #f1eee7;
+  --ln-color-surface-active: #e7e3da;
+  --ln-color-surface-selected: #e2f1ee;
+  --ln-color-overlay: rgba(29, 28, 25, 0.32);
+
+  /* ---------- Colors: borders (light) ---------- */
+  --ln-color-border-subtle: #eae6de;
+  --ln-color-border: #dfdbd1;
+  --ln-color-border-strong: #c9c3b6;
+
+  /* ---------- Colors: text (light) ---------- */
+  --ln-color-text: #1d1c19;
+  --ln-color-text-secondary: #565349;
+  --ln-color-text-tertiary: #7c776c;
+  --ln-color-text-disabled: #a8a296;
+  --ln-color-text-inverse: #fbfaf7;
+  --ln-color-text-on-accent: #ffffff;
+
+  /* ---------- Colors: accent — Verdigris (light) ---------- */
+  --ln-color-accent: #0b6e63;
+  --ln-color-accent-hover: #095c53;
+  --ln-color-accent-active: #074c44;
+  --ln-color-accent-text: #0a6258;
+  --ln-color-accent-subtle: #e2f1ee;
+  --ln-color-accent-subtle-hover: #d2e9e4;
+  --ln-color-accent-border: #8ac9bf;
+
+  /* ---------- Colors: secondary — Clay (light) ---------- */
+  --ln-color-secondary: #a34f30;
+  --ln-color-secondary-hover: #8c4127;
+  --ln-color-secondary-text: #95472b;
+  --ln-color-secondary-subtle: #f5e6df;
+  --ln-color-secondary-border: #e2b7a5;
+
+  /* ---------- Colors: status (light) ---------- */
+  --ln-color-success: #1c7446;
+  --ln-color-success-hover: #155e39;
+  --ln-color-success-text: #186a3f;
+  --ln-color-success-subtle: #e1f1e7;
+  --ln-color-success-border: #9acbaf;
+
+  --ln-color-warning: #9a5b00;
+  --ln-color-warning-hover: #824d00;
+  --ln-color-warning-text: #8a5200;
+  --ln-color-warning-subtle: #faeed8;
+  --ln-color-warning-border: #e2c38e;
+
+  --ln-color-danger: #b0362b;
+  --ln-color-danger-hover: #962b22;
+  --ln-color-danger-text: #a62e24;
+  --ln-color-danger-subtle: #fae5e2;
+  --ln-color-danger-border: #e3a8a1;
+
+  /* ---------- Colors: utility (light) ---------- */
+  --ln-color-focus: #0b6e63;
+  --ln-color-selection-bg: #cfe9e3;
+  --ln-color-tooltip-bg: #1d1c19;
+  --ln-color-tooltip-text: #fbfaf7;
+  --ln-color-kbd-bg: #ffffff;
+
+  /* ---------- Shadows (light) — subtle, warm-black ---- */
+  --ln-shadow-xs: 0 1px 2px rgba(29, 28, 25, 0.06);
+  --ln-shadow-sm: 0 1px 3px rgba(29, 28, 25, 0.08), 0 1px 2px rgba(29, 28, 25, 0.04);
+  --ln-shadow-md: 0 4px 12px rgba(29, 28, 25, 0.1), 0 1px 3px rgba(29, 28, 25, 0.06);
+  --ln-shadow-lg: 0 12px 32px rgba(29, 28, 25, 0.14), 0 2px 6px rgba(29, 28, 25, 0.06);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* ---------- Colors: surfaces (dark) ---------- */
+  --ln-color-bg: #121310;
+  --ln-color-bg-subtle: #171815;
+  --ln-color-surface: #1b1d19;
+  --ln-color-surface-raised: #22241f;
+  --ln-color-surface-sunken: #0e0f0d;
+  --ln-color-surface-hover: #252823;
+  --ln-color-surface-active: #2e322b;
+  --ln-color-surface-selected: #14332e;
+  --ln-color-overlay: rgba(0, 0, 0, 0.55);
+
+  /* ---------- Colors: borders (dark) ---------- */
+  --ln-color-border-subtle: #22251f;
+  --ln-color-border: #2c302a;
+  --ln-color-border-strong: #42473e;
+
+  /* ---------- Colors: text (dark) ---------- */
+  --ln-color-text: #eceae3;
+  --ln-color-text-secondary: #aba79c;
+  --ln-color-text-tertiary: #837f75;
+  --ln-color-text-disabled: #5f5c54;
+  --ln-color-text-inverse: #121310;
+  --ln-color-text-on-accent: #f5fffd;
+
+  /* ---------- Colors: accent — Verdigris (dark) ---------- */
+  --ln-color-accent: #0e7f73;
+  --ln-color-accent-hover: #129488;
+  --ln-color-accent-active: #0b6b61;
+  --ln-color-accent-text: #5fd0c0;
+  --ln-color-accent-subtle: #12302c;
+  --ln-color-accent-subtle-hover: #173c37;
+  --ln-color-accent-border: #1f5b52;
+
+  /* ---------- Colors: secondary — Clay (dark) ---------- */
+  --ln-color-secondary: #9e5639;
+  --ln-color-secondary-hover: #8a4930;
+  --ln-color-secondary-text: #e29a78;
+  --ln-color-secondary-subtle: #33231c;
+  --ln-color-secondary-border: #5c3b2d;
+
+  /* ---------- Colors: status (dark) ---------- */
+  --ln-color-success: #1f7a4c;
+  --ln-color-success-hover: #196540;
+  --ln-color-success-text: #5bc58c;
+  --ln-color-success-subtle: #13281c;
+  --ln-color-success-border: #23593a;
+
+  --ln-color-warning: #96600c;
+  --ln-color-warning-hover: #82540a;
+  --ln-color-warning-text: #e0a745;
+  --ln-color-warning-subtle: #2d2412;
+  --ln-color-warning-border: #5e4a1d;
+
+  --ln-color-danger: #c2453a;
+  --ln-color-danger-hover: #a93a31;
+  --ln-color-danger-text: #f08a80;
+  --ln-color-danger-subtle: #311917;
+  --ln-color-danger-border: #67332e;
+
+  /* ---------- Colors: utility (dark) ---------- */
+  --ln-color-focus: #5fd0c0;
+  --ln-color-selection-bg: #1f5149;
+  --ln-color-tooltip-bg: #eceae3;
+  --ln-color-tooltip-text: #121310;
+  --ln-color-kbd-bg: #22241f;
+
+  /* ---------- Shadows (dark) — deeper, plus rim -------- */
+  --ln-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.32);
+  --ln-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.24);
+  --ln-shadow-md: 0 4px 14px rgba(0, 0, 0, 0.48), 0 1px 3px rgba(0, 0, 0, 0.32);
+  --ln-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.36);
+}

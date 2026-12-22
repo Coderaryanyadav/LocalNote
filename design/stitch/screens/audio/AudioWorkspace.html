@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lattice — Audio Workspace</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col bg-light-surface text-light-on-surface">
+    <header class="h-10 shrink-0 bg-light-surface-container border-b border-light-outline-variant px-gutter-md flex items-center justify-between">
+      <div class="flex items-center gap-gutter-sm">
+        <button id="btn-toggle-rail" type="button" aria-label="Toggle navigation rail" class="inline-flex items-center justify-center w-7 h-7 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_right</span></button>
+        <div class="flex items-center gap-gutter-xs"><span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">hub</span><span class="font-title text-title-sm text-light-on-surface">Lattice</span></div>
+        <span class="text-light-outline-variant" aria-hidden="true">/</span>
+        <span class="font-label text-label-md text-light-on-surface">Audio Workspace · Local Whisper Transcription</span>
+      </div>
+      <button id="btn-record" type="button" class="inline-flex items-center gap-1.5 px-gutter-sm py-1 rounded-xs bg-light-error text-light-on-error font-label text-label-sm">
+        <span class="material-symbols-outlined text-[15px]" aria-hidden="true">mic</span>
+        <span>Record voice note</span>
+      </button>
+    </header>
+
+    <div class="flex-1 flex min-h-0 overflow-hidden">
+      <nav id="global-rail" aria-label="Global navigation" class="w-[48px] shrink-0 bg-light-surface-container border-r border-light-outline-variant flex flex-col justify-between py-gutter-sm px-gutter-xs">
+        <ul class="flex flex-col gap-gutter-2xs" role="list">
+          <li><button type="button" title="Home" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">home</span><span hidden class="rail-label font-label text-label-md truncate">Home</span></button></li>
+          <li><button type="button" title="Workspace" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">folder_open</span><span hidden class="rail-label font-label text-label-md truncate">Workspace</span></button></li>
+          <li><button type="button" title="Projects" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">workspaces</span><span hidden class="rail-label font-label text-label-md truncate">Projects</span></button></li>
+          <li><button type="button" title="Tasks" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">check_box</span><span hidden class="rail-label font-label text-label-md truncate">Tasks</span></button></li>
+          <li><button type="button" title="Calendar" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">calendar_today</span><span hidden class="rail-label font-label text-label-md truncate">Calendar</span></button></li>
+          <li><button type="button" title="Knowledge Graph" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">scatter_plot</span><span hidden class="rail-label font-label text-label-md truncate">Knowledge Graph</span></button></li>
+          <li><button type="button" title="Whiteboard" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">draw</span><span hidden class="rail-label font-label text-label-md truncate">Whiteboard</span></button></li>
+          <li><button type="button" title="Audio" aria-current="page" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs bg-light-primary-container text-light-on-primary-container"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">mic</span><span hidden class="rail-label font-label text-label-md truncate">Audio</span></button></li>
+          <li><button type="button" title="AI Lab" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">science</span><span hidden class="rail-label font-label text-label-md truncate">AI Lab</span></button></li>
+        </ul>
+        <div class="pt-gutter-sm border-t border-light-outline-variant">
+          <button type="button" title="Settings" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">settings</span><span hidden class="rail-label font-label text-label-md truncate">Settings</span></button>
+        </div>
+      </nav>
+
+      <!-- Left Recordings List -->
+      <aside aria-label="Audio recordings" class="w-[244px] shrink-0 bg-light-surface-container-low border-r border-light-outline-variant p-gutter-sm flex flex-col gap-gutter-sm">
+        <span class="font-label text-label-sm text-light-on-surface-variant px-gutter-xs">Recordings (3)</span>
+        <div class="p-gutter-sm rounded-xs bg-light-primary-container text-light-on-primary-container">
+          <p class="font-label text-label-md truncate">Lab Seminar — Sleep Replay</p>
+          <span class="font-mono text-mono-xs tabular-nums">18:42 · Transcribed</span>
+        </div>
+        <div class="p-gutter-sm rounded-xs hover:bg-light-surface-container">
+          <p class="font-label text-label-md text-light-on-surface truncate">FSRS-4.5 Parameter Memo</p>
+          <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">04:15 · Transcribed</span>
+        </div>
+        <div class="p-gutter-sm rounded-xs hover:bg-light-surface-container">
+          <p class="font-label text-label-md text-light-on-surface truncate">KV Cache Benchmark Notes</p>
+          <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">07:50 · Transcribed</span>
+        </div>
+      </aside>
+
+      <!-- Center Searchable Transcript -->
+      <main class="flex-1 min-w-0 overflow-y-auto px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg bg-light-surface">
+        <div class="flex items-center justify-between gap-gutter-md border-b border-light-outline-variant pb-gutter-md">
+          <div>
+            <h1 class="font-headline text-headline-sm text-light-on-surface">Lab Seminar — Sleep Replay</h1>
+            <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">Whisper-large-v3-turbo (Local) · 18:42</span>
+          </div>
+          <input id="transcript-search" type="search" placeholder="Search transcript..." aria-label="Search transcript" class="w-56 px-gutter-sm py-1 rounded-xs bg-light-surface-container-lowest border border-light-outline-variant font-body text-body-sm">
+        </div>
+
+        <div id="transcript-lines" class="flex flex-col gap-gutter-md max-w-[68ch]">
+          <div class="transcript-row flex gap-gutter-md">
+            <span class="font-mono text-mono-xs text-light-primary tabular-nums shrink-0 pt-0.5">02:14</span>
+            <p class="font-body text-body-md text-light-on-surface">When we look at CA3–CA1 sharp-wave ripples during slow-wave sleep, the replay compression factor sits between 10x and 20x waking speed.</p>
+          </div>
+          <div class="transcript-row flex gap-gutter-md">
+            <span class="font-mono text-mono-xs text-light-primary tabular-nums shrink-0 pt-0.5">06:48</span>
+            <p class="font-body text-body-md text-light-on-surface">That directly informs how we initialize stability S₀ in FSRS-4.5: spacing the first review after one sleep cycle prevents premature interference.</p>
+          </div>
+          <div class="transcript-row flex gap-gutter-md">
+            <span class="font-mono text-mono-xs text-light-primary tabular-nums shrink-0 pt-0.5">11:30</span>
+            <p class="font-body text-body-md text-light-on-surface">Action item: benchmark the 30-day retention curve at R = 0.90 before Friday's lab meeting.</p>
+          </div>
+        </div>
+      </main>
+
+      <!-- Right AI-Generated Summary -->
+      <aside aria-label="AI audio summary" class="w-[300px] shrink-0 bg-light-surface-container-low border-l border-light-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between border-b border-light-outline-variant pb-gutter-sm">
+          <span class="font-title text-title-sm text-light-on-surface">AI Summary</span>
+          <button type="button" class="px-gutter-sm py-0.5 rounded-xs bg-light-primary text-light-on-primary font-label text-label-sm">Export to Note</button>
+        </div>
+        <div class="p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm text-light-primary">Key Takeaways</span>
+          <ul class="list-disc pl-4 font-body text-body-sm text-light-on-surface flex flex-col gap-1">
+            <li>Sleep replay operates at 10–20× compression in CA3–CA1.</li>
+            <li>First review should follow 1 full sleep cycle for higher S₀.</li>
+            <li>Detected task: Benchmark 30-day curve at R = 0.90.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="h-7 shrink-0 bg-light-surface-container border-t border-light-outline-variant px-gutter-md flex items-center justify-between">
+      <span class="font-mono text-mono-xs text-light-on-surface">Whisper-large-v3-turbo · Local Audio Engine</span>
+      <span class="inline-flex items-center gap-1 font-mono text-mono-xs text-on-success-container bg-success-container px-1.5 py-0.5 rounded-xs"><span class="material-symbols-outlined text-[12px]" aria-hidden="true">cloud_off</span><span>Offline</span></span>
+    </footer>
+  </div>
+  <script>
+    const rail = document.getElementById('global-rail');
+    document.getElementById('btn-toggle-rail').addEventListener('click', () => {
+      const c = rail.classList.contains('w-[48px]');
+      rail.classList.toggle('w-[48px]', !c);
+      rail.classList.toggle('w-[172px]', c);
+      document.querySelectorAll('.rail-label').forEach(el => { el.hidden = !c; });
+    });
+    document.getElementById('transcript-search').addEventListener('input', (e) => {
+      const q = e.target.value.toLowerCase();
+      document.querySelectorAll('.transcript-row').forEach(r => {
+        r.hidden = q && !r.textContent.toLowerCase().includes(q);
+      });
+    });
+  </script>
+</body>
+</html>

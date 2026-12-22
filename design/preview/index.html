@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LocalNote — Design System Preview</title>
+    <link rel="stylesheet" href="../../src/styles/tokens.css" />
+    <link rel="stylesheet" href="preview.css" />
+  </head>
+  <body>
+    <!-- Icon sprite (Lucide-style, 24px grid, 1.75 stroke) -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <symbol id="i-note" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></symbol>
+        <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+        <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></symbol>
+        <symbol id="i-projects" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+        <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M16 3v4M8 3v4M4 11h16"/></symbol>
+        <symbol id="i-ai" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></symbol>
+        <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+        <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+        <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+        <symbol id="i-graph" viewBox="0 0 24 24"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="8" r="2"/><circle cx="12" cy="18" r="2"/><path d="M7 6.6l10 1M6.2 7.8l4.6 8.4M17.5 9.8l-4.2 6.6"/></symbol>
+        <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 5l3 3"/></symbol>
+        <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3"/></symbol>
+        <symbol id="i-memory" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></symbol>
+        <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+        <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></symbol>
+        <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></symbol>
+        <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+        <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></symbol>
+        <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 8h.01"/></symbol>
+        <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+        <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></symbol>
+        <symbol id="i-command" viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></symbol>
+        <symbol id="i-task" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12l3 3 5-6"/></symbol>
+        <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.6 0l3-3a4 4 0 0 0-5.6-5.6l-1 1"/><path d="M14 10a4 4 0 0 0-5.6 0l-3 3a4 4 0 0 0 5.6 5.6l1-1"/></symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+        <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20 13l-7 7-9-9V4h8z"/><circle cx="8" cy="8" r="1.2"/></symbol>
+        <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+        <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-6z"/></symbol>
+        <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h13"/></symbol>
+      </defs>
+    </svg>
+
+    <div class="page">
+      <header class="topline">
+        <div class="brand">
+          <div class="brand-mark"><svg width="16" height="16" style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-layers" /></svg></div>
+          <div>
+            <div class="brand-name">LocalNote</div>
+            <div class="brand-sub">Design system preview · Ink &amp; Paper</div>
+          </div>
+        </div>
+        <div class="top-actions">
+          <div class="theme-toggle" role="group" aria-label="Theme">
+            <button type="button" data-set-theme="light" aria-pressed="true">
+              <svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round"><use href="#i-sun" /></svg>Light
+            </button>
+            <button type="button" data-set-theme="dark" aria-pressed="false">
+              <svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round"><use href="#i-moon" /></svg>Dark
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- 1. Foundations -->
+      <section class="section">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">01 · Foundations</div>
+            <h2>Color system</h2>
+            <p class="section-note">Warm paper neutrals, one verdigris accent, one clay secondary. Color values update with the theme toggle. All components use semantic tokens only.</p>
+          </div>
+        </div>
+
+        <div class="group">
+          <div class="group-title">Surfaces &amp; borders</div>
+          <div class="swatches">
+            <div class="swatch"><div class="swatch-chip" style="background: var(--ln-color-bg)"></div><div class="swatch-name">App background</div><div class="swatch-meta"><span>--ln-color-bg</span><span data-token="--ln-color-bg"></span></div></div>
+            <div class="swatch"><div class="swatch-chip" style="background: var(--ln-color-bg-subtle)"></div><div class="swatch-name">Sidebar</div><div class="swatch-meta"><span>--ln-color-bg-subtle</span><span data-token="--ln-color-bg-subtle"></span></div></div>
+            <div class="swatch"><div class="swatch-chip" style="background: var(--ln-color-surface)"></div><div class="swatch-name">Surface</div><div class="swatch-meta"><span>--ln-color-surface</span><span data-token="--ln-color-surface"></span></div></div>
+            <div class="swatch"><div class="swatch-chip" style="background: var(--ln-color-surface-sunken)"></div><div class="swatch-name">Sunken</div><div class="swatch-meta"><span>--ln-color-surface-sunken</span><span data-token="--ln-color-surface-sunken"></span></div></div>
+            <div class="swatch"><div class="swatch-chip" style="background: var(--ln-color-surface-hover)"></div><div class="swatch-name">Hover</div><div class="swatch-meta"><span>--ln-color-surface-hover</span><span data-token="--ln-color-surface-hover"></span></div></div>
+            <div class="swatch"><div class="swatch-chip" style="background: var(--ln-color-surface-active)"></div><div class="swatch-name">Active</div><div class="swatch-meta"><span>--ln-color-surface-active</span><span data-token="--ln-color-surface-active"></span></div></div>
+            <div class="swatch"><div class="swatch-chip" style="background: var(--ln-color-surface-selected)"></div><div class="swatch-name">Selected</div><div class="swatch-meta"><span>--ln-color-surface-selected</span><span data-token="--ln-color-surface-selected"></span></div></div>
+            <div class="swatch"><div class="swatch-chip" style="background: var(--ln-color-border)"></div><div class="swatch-name">Border</div><div class="swatch-meta"><span>--ln-color-border</span><span data-token="--ln-color-border"></span></div></div>
+            <div class="swatch"><div class="swatch-chip" style="background: var(--ln-color-border-strong)"></div><div class="swatch-name">Border strong</div><div class="swatch-meta"><span>--ln-color-border-strong</span><span data-token="--ln-color-border-strong"></span></div></div>
+          </div>
+        </div>
+
+        <div class="group">
+          <div class="group-title">Text, accent, secondary, status</div>
+          <div class="swatches">
+            <div class="swatch"><div class="swatch-chip" style="background: var(--ln-color-text)"></div><div class="swatch-name">Text</div><div class="swatch-meta"><span>--ln-color-text</span><span data-token="--ln-color-text"></span></div></div>
+            <div class="swatch"><div class="swatch-chip" style="background: var(--ln-color-text-secondary)"></div><div class="swatch-name">Text secondary</div><div class="swatch-meta"><span>--ln-color-text-secondary</span><span data-token="--ln-color-text-secondary"></span></div></div>
+            <div class="swatch"><div class="swatch-chip" style="background: var(--ln-color-text-tertiary)"></div><div class="swatch-name">Text tertiary</div><div class="swatch-meta"><span>--ln-color-text-tertiary</span><span data-token="--ln-color-text-tertiary"></span></div></div>
+            <div class="swatch"><div class="swatch-chip" style="background: var(--ln-color-accent)"></div><div class="swatch-name">Accent</div><div class="swatch-meta"><span>--ln-color-accent</span><span data-token="--ln-color-accent"></span></div></div>
+            <div class="swatch"><div class="swatch-chip" style="background: var(--ln-color-accent-subtle)"></div><div class="swatch-name">Accent subtle</div><div class="swatch-meta"><span>--ln-color-accent-subtle</span><span data-token="--ln-color-accent-subtle"></span></div></div>
+            <div class="swatch"><div class="swatch-chip" style="background: var(--ln-color-secondary)"></div><div class="swatch-name">Secondary</div><div class="swatch-meta"><span>--ln-color-secondary</span><span data-token="--ln-color-secondary"></span></div></div>
+            <div class="swatch"><div class="swatch-chip" style="background: var(--ln-color-success)"></div><div class="swatch-name">Success</div><div class="swatch-meta"><span>--ln-color-success</span><span data-token="--ln-color-success"></span></div></div>
+            <div class="swatch"><div class="swatch-chip" style="background: var(--ln-color-warning)"></div><div class="swatch-name">Warning</div><div class="swatch-meta"><span>--ln-color-warning</span><span data-token="--ln-color-warning"></span></div></div>
+            <div class="swatch"><div class="swatch-chip" style="background: var(--ln-color-danger)"></div><div class="swatch-name">Danger</div><div class="swatch-meta"><span>--ln-color-danger</span><span data-token="--ln-color-danger"></span></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Typography -->
+      <section class="section">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">02 · Foundations</div>
+            <h2>Typography</h2>
+            <p class="section-note">System sans stack (SF Pro on macOS). 13 px is the default UI size for dense, calm screens. Monospace for paths, shortcuts and code. No web fonts; the app stays offline.</p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="type-row"><div class="type-label">display · 32 / 40 · 600</div><div style="font-size: var(--ln-text-2xl); line-height: var(--ln-leading-2xl); font-weight: 600; letter-spacing: var(--ln-tracking-tight)">Knowledge that keeps up</div></div>
+          <div class="type-row"><div class="type-label">heading-lg · 24 / 32 · 600</div><div style="font-size: var(--ln-text-xl); line-height: var(--ln-leading-xl); font-weight: 600; letter-spacing: var(--ln-tracking-tight)">Chapter 3 — Data collection</div></div>
+          <div class="type-row"><div class="type-label">heading · 20 / 28 · 600</div><div style="font-size: var(--ln-text-lg); line-height: var(--ln-leading-lg); font-weight: 600; letter-spacing: var(--ln-tracking-tight)">Active project · Thesis</div></div>
+          <div class="type-row"><div class="type-label">title · 16 / 24 · 600</div><div style="font-size: var(--ln-text-md); line-height: var(--ln-leading-md); font-weight: 600">Tasks due this week</div></div>
+          <div class="type-row"><div class="type-label">body · 14 / 22 · 400</div><div style="font-size: var(--ln-text-base); line-height: var(--ln-leading-base)">The AI reads the open note, the active project and due tasks. Every answer shows its sources.</div></div>
+          <div class="type-row"><div class="type-label">ui default · 13 / 20 · 400</div><div>Notes, projects, calendar, memory and settings use the default UI size.</div></div>
+          <div class="type-row"><div class="type-label">caption · 12 / 18 · 400</div><div style="font-size: var(--ln-text-xs); line-height: var(--ln-leading-xs); color: var(--ln-color-text-secondary)">Updated 2 minutes ago · 14 chunks · 3 sources</div></div>
+          <div class="type-row"><div class="type-label">label · 11 / 16 · 600 · uppercase</div><div class="eyebrow">Active project</div></div>
+          <div class="type-row"><div class="type-label">mono · 11–13</div><div class="mono" style="font-size: var(--ln-text-sm)">daily/2026-12-22.md · ⌘K · 127.0.0.1:11434</div></div>
+        </div>
+        <div class="row" style="margin-top: 14px; gap: 22px">
+          <span style="font-weight: 400">Regular 400</span>
+          <span style="font-weight: 500">Medium 500</span>
+          <span style="font-weight: 600">Semibold 600</span>
+          <span style="font-weight: 700">Bold 700 (rare)</span>
+          <span class="badge-demo"></span>
+        </div>
+      </section>
+
+      <!-- 3. Space, radius, elevation -->
+      <section class="section">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">03 · Foundations</div>
+            <h2>Spacing, radii, elevation, motion</h2>
+          </div>
+        </div>
+        <div class="split">
+          <div class="panel">
+            <div class="group-title" style="margin-top: 0">Spacing · 4 px base</div>
+            <div class="stack">
+              <div class="row"><span class="mono" style="width: 58px; white-space: nowrap">1 · 4</span><div class="space-bar" style="width: 4px"></div></div>
+              <div class="row"><span class="mono" style="width: 58px; white-space: nowrap">2 · 8</span><div class="space-bar" style="width: 8px"></div></div>
+              <div class="row"><span class="mono" style="width: 58px; white-space: nowrap">3 · 12</span><div class="space-bar" style="width: 12px"></div></div>
+              <div class="row"><span class="mono" style="width: 58px; white-space: nowrap">4 · 16</span><div class="space-bar" style="width: 16px"></div></div>
+              <div class="row"><span class="mono" style="width: 58px; white-space: nowrap">6 · 24</span><div class="space-bar" style="width: 24px"></div></div>
+              <div class="row"><span class="mono" style="width: 58px; white-space: nowrap">8 · 32</span><div class="space-bar" style="width: 32px"></div></div>
+              <div class="row"><span class="mono" style="width: 58px; white-space: nowrap">12 · 48</span><div class="space-bar" style="width: 48px"></div></div>
+              <div class="row"><span class="mono" style="width: 58px; white-space: nowrap">16 · 64</span><div class="space-bar" style="width: 64px"></div></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="group-title" style="margin-top: 0">Radii</div>
+            <div class="row" style="align-items: flex-end; gap: 14px">
+              <div style="text-align: center"><div class="radius-demo" style="border-radius: var(--ln-radius-xs)"></div><div class="mono" style="margin-top: 4px">xs 3</div></div>
+              <div style="text-align: center"><div class="radius-demo" style="border-radius: var(--ln-radius-sm)"></div><div class="mono" style="margin-top: 4px">sm 4</div></div>
+              <div style="text-align: center"><div class="radius-demo" style="border-radius: var(--ln-radius-md)"></div><div class="mono" style="margin-top: 4px">md 6</div></div>
+              <div style="text-align: center"><div class="radius-demo" style="border-radius: var(--ln-radius-lg)"></div><div class="mono" style="margin-top: 4px">lg 8</div></div>
+              <div style="text-align: center"><div class="radius-demo" style="border-radius: var(--ln-radius-xl)"></div><div class="mono" style="margin-top: 4px">xl 12</div></div>
+            </div>
+            <div class="group-title" style="margin-top: 20px">Elevation</div>
+            <div class="row" style="gap: 18px; align-items: flex-end">
+              <div class="shadow-demo" style="box-shadow: var(--ln-shadow-xs)">xs</div>
+              <div class="shadow-demo" style="box-shadow: var(--ln-shadow-sm)">sm</div>
+              <div class="shadow-demo" style="box-shadow: var(--ln-shadow-md)">md</div>
+              <div class="shadow-demo" style="box-shadow: var(--ln-shadow-lg)">lg</div>
+            </div>
+            <p class="caption">xs controls · sm sticky bars and chips · md menus and command palette · lg modals</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Buttons -->
+      <section class="section">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">04 · Controls</div>
+            <h2>Buttons</h2>
+            <p class="section-note">32 px default height, 6 px radius, one primary action per view. Ghost for toolbars and icon actions.</p>
+          </div>
+        </div>
+        <div class="panel stack" style="gap: 18px">
+          <div>
+            <div class="group-title">Variants</div>
+            <div class="row">
+              <button class="ln-btn ln-btn--primary"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-plus" /></svg>New note</button>
+              <button class="ln-btn ln-btn--secondary">Cancel</button>
+              <button class="ln-btn ln-btn--ghost"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-search" /></svg>Search</button>
+              <button class="ln-btn ln-btn--subtle"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-ai" /></svg>Ask AI</button>
+              <button class="ln-btn ln-btn--danger"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-trash" /></svg>Delete</button>
+              <button class="ln-btn ln-btn--danger-ghost">Discard</button>
+            </div>
+          </div>
+          <div>
+            <div class="group-title">Sizes &amp; icon buttons</div>
+            <div class="row" style="align-items: center">
+              <button class="ln-btn ln-btn--primary ln-btn--sm">Small</button>
+              <button class="ln-btn ln-btn--primary">Medium</button>
+              <button class="ln-btn ln-btn--primary ln-btn--lg">Large</button>
+              <span style="width: 8px"></span>
+              <button class="ln-btn ln-btn--secondary ln-btn--icon ln-btn--sm" aria-label="Sidebar"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-sidebar" /></svg></button>
+              <button class="ln-btn ln-btn--secondary ln-btn--icon" aria-label="Toggle panel"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-panel" /></svg></button>
+              <button class="ln-btn ln-btn--ghost ln-btn--icon" aria-label="Edit"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-edit" /></svg></button>
+              <button class="ln-btn ln-btn--ghost ln-btn--icon" aria-label="Add"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-plus" /></svg></button>
+              <div class="ln-btn-group" role="group" aria-label="Note and task">
+                <button class="ln-btn" aria-pressed="true">Note</button>
+                <button class="ln-btn" aria-pressed="false">Task</button>
+                <button class="ln-btn" aria-pressed="false">Event</button>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="group-title">States</div>
+            <div class="row">
+              <button class="ln-btn ln-btn--primary">Default</button>
+              <button class="ln-btn ln-btn--primary" style="background: var(--ln-color-accent-hover)">Hover</button>
+              <button class="ln-btn ln-btn--primary" style="background: var(--ln-color-accent-active)">Active</button>
+              <button class="ln-btn ln-btn--primary" disabled>Disabled</button>
+              <button class="ln-btn ln-btn--primary" aria-busy="true"><span class="ln-spinner"></span>Saving</button>
+              <button class="ln-btn ln-btn--secondary" disabled>Disabled</button>
+              <button class="ln-btn ln-btn--secondary" aria-busy="true"><span class="ln-spinner"></span>Loading</button>
+              <button class="ln-btn ln-btn--ghost" style="box-shadow: 0 0 0 2px var(--ln-color-focus); outline: none">Focus ring</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Inputs -->
+      <section class="section">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">05 · Controls</div>
+            <h2>Inputs and selection</h2>
+          </div>
+        </div>
+        <div class="split">
+          <div class="panel stack" style="gap: 16px">
+            <div class="ln-field">
+              <label class="ln-label" for="demo-title">Note title</label>
+              <input class="ln-input" id="demo-title" value="Chapter 3 outline" />
+              <span class="ln-hint">Shown in the note tree and search.</span>
+            </div>
+            <div class="ln-field">
+              <label class="ln-label" for="demo-search">Search workspace</label>
+              <div class="ln-input-icon">
+                <svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-search" /></svg>
+                <input class="ln-input" id="demo-search" placeholder="Notes, tasks, projects…" />
+                <span class="ln-input-affix"><kbd class="ln-kbd">⌘K</kbd></span>
+              </div>
+            </div>
+            <div class="ln-field">
+              <label class="ln-label" for="demo-error">Runtime URL</label>
+              <input class="ln-input" id="demo-error" value="http://127.0.0.1:9999/v1" aria-invalid="true" />
+              <span class="ln-error">Runtime not reachable. Start Ollama or change the URL.</span>
+            </div>
+            <div class="ln-field">
+              <label class="ln-label" for="demo-disabled">Vault path</label>
+              <input class="ln-input" id="demo-disabled" value="~/Documents/LocalNote" disabled />
+            </div>
+            <div class="ln-field">
+              <label class="ln-label" for="demo-project">Project</label>
+              <div class="ln-select-wrap">
+                <select class="ln-select" id="demo-project">
+                  <option>Thesis</option>
+                  <option>Website redesign</option>
+                  <option>No project</option>
+                </select>
+                <svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-chevron-down" /></svg>
+              </div>
+            </div>
+          </div>
+          <div class="panel stack" style="gap: 16px">
+            <div class="ln-field">
+              <label class="ln-label" for="demo-body">Task notes</label>
+              <textarea class="ln-textarea" id="demo-body" placeholder="Add details, links or acceptance criteria…"></textarea>
+            </div>
+            <div class="row" style="gap: 18px">
+              <label class="ln-check"><input class="ln-checkbox" type="checkbox" checked />Private note</label>
+              <label class="ln-check"><input class="ln-checkbox" type="checkbox" />Pin to AI context</label>
+              <label class="ln-check"><input class="ln-checkbox" type="checkbox" disabled />Disabled</label>
+            </div>
+            <div class="row" style="gap: 18px">
+              <label class="ln-check"><input class="ln-switch" type="checkbox" checked />Auto-save</label>
+              <label class="ln-check"><input class="ln-switch" type="checkbox" />Stream answers</label>
+              <label class="ln-check"><input class="ln-switch" type="checkbox" disabled />Disabled</label>
+            </div>
+            <div>
+              <div class="group-title">Badges and source chips</div>
+              <div class="row" style="gap: 6px">
+                <span class="ln-badge ln-badge--dot ln-badge--success">Synced</span>
+                <span class="ln-badge ln-badge--accent">Context</span>
+                <span class="ln-badge ln-badge--secondary">Project</span>
+                <span class="ln-badge ln-badge--warning">Due today</span>
+                <span class="ln-badge ln-badge--danger">Overdue</span>
+                <span class="ln-badge">Private</span>
+              </div>
+              <div class="row" style="margin-top: 10px; gap: 6px">
+                <button class="ln-chip"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-note" /></svg><span>Chapter 3 outline</span></button>
+                <button class="ln-chip"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-task" /></svg><span>Send draft to advisor</span></button>
+                <button class="ln-chip"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-memory" /></svg><span>Prefers short answers</span></button>
+              </div>
+            </div>
+            <div class="row">
+              <kbd class="ln-kbd">⌘K</kbd><kbd class="ln-kbd">⌘⇧P</kbd><kbd class="ln-kbd">↵</kbd><kbd class="ln-kbd">esc</kbd>
+              <span class="caption" style="margin: 0">Keyboard hints use tabular mono.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Menu, tooltip, tabs -->
+      <section class="section">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">06 · Controls</div>
+            <h2>Menus, tooltips, tabs</h2>
+          </div>
+        </div>
+        <div class="split">
+          <div>
+            <div class="group-title">Dropdown menu</div>
+            <div class="ln-menu" role="menu" aria-label="Note actions">
+              <div class="ln-menu-label">Note</div>
+              <button class="ln-menu-item" role="menuitem" data-active="true"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-note" /></svg>Open note<span class="ln-menu-shortcut">↵</span></button>
+              <button class="ln-menu-item" role="menuitem"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-edit" /></svg>Rename<span class="ln-menu-shortcut">F2</span></button>
+              <button class="ln-menu-item" role="menuitem"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-memory" /></svg>Pin to AI context<span class="ln-menu-shortcut">⌘P</span></button>
+              <button class="ln-menu-item" role="menuitem"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-link" /></svg>Copy wiki link</button>
+              <button class="ln-menu-item" role="menuitem" disabled><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-panel" /></svg>Open in split (disabled)</button>
+              <div class="ln-menu-sep"></div>
+              <button class="ln-menu-item ln-menu-item--danger" role="menuitem"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-trash" /></svg>Move to trash<span class="ln-menu-shortcut">⌫</span></button>
+            </div>
+          </div>
+          <div>
+            <div class="group-title">Tooltip</div>
+            <div class="row" style="gap: 12px">
+              <span class="ln-tooltip">Pin note to AI context <kbd class="ln-kbd">⌘P</kbd></span>
+              <span class="ln-tooltip">Change theme</span>
+              <span class="ln-tooltip">Rebuild index from vault</span>
+            </div>
+            <p class="caption">Tooltips use the inverse surface. One line. No rich content.</p>
+
+            <div class="group-title" style="margin-top: 20px">Tabs</div>
+            <div class="ln-tabs" role="tablist" aria-label="Right panel">
+              <button class="ln-tab" role="tab" aria-selected="true"><svg style="width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-ai" /></svg>AI Chat</button>
+              <button class="ln-tab" role="tab" aria-selected="false">Outline</button>
+              <button class="ln-tab" role="tab" aria-selected="false">Backlinks <span class="ln-badge">3</span></button>
+              <button class="ln-tab" role="tab" aria-selected="false">Context</button>
+              <button class="ln-tab" role="tab" aria-selected="false">Properties</button>
+            </div>
+            <div style="padding: 12px 2px; color: var(--ln-color-text-secondary)">Tab content area. Underline tabs use the accent bar on the selected tab.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. Feedback -->
+      <section class="section">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">07 · Feedback</div>
+            <h2>Alerts, progress, loading</h2>
+          </div>
+        </div>
+        <div class="split">
+          <div class="stack">
+            <div class="ln-alert ln-alert--accent">
+              <svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-ai" /></svg>
+              <div><div class="ln-alert-title">Context updated</div><div class="ln-alert-body">3 notes, 2 tasks and 1 memory will be sent to the local model.</div></div>
+            </div>
+            <div class="ln-alert ln-alert--warning">
+              <svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-alert" /></svg>
+              <div><div class="ln-alert-title">File changed on disk</div><div class="ln-alert-body">Reload the note or keep your version as a copy.</div></div>
+            </div>
+            <div class="ln-alert ln-alert--danger">
+              <svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-alert" /></svg>
+              <div><div class="ln-alert-title">Runtime not reachable</div><div class="ln-alert-body">No answer from 127.0.0.1:11434. Start Ollama and try again.</div></div>
+            </div>
+            <div class="ln-alert">
+              <svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-info" /></svg>
+              <div><div class="ln-alert-title">Private note excluded</div><div class="ln-alert-body">This note is never sent to the AI. Search still finds it locally.</div></div>
+            </div>
+          </div>
+          <div class="panel stack" style="gap: 14px">
+            <div>
+              <div class="group-title">Progress</div>
+              <div class="ln-progress"><i></i></div>
+              <p class="caption">Indexing 412 of 2,000 notes…</p>
+            </div>
+            <div>
+              <div class="group-title">Loading states</div>
+              <div class="row">
+                <span class="ln-spinner" style="color: var(--ln-color-accent-text)"></span>
+                <span class="caption" style="margin: 0">Building context…</span>
+              </div>
+              <div class="stack" style="margin-top: 10px; gap: 6px">
+                <div class="ln-skeleton" style="width: 70%"></div>
+                <div class="ln-skeleton" style="width: 92%"></div>
+                <div class="ln-skeleton" style="width: 55%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8. Overlays: modal + palette -->
+      <section class="section">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">08 · Overlays</div>
+            <h2>Modal and command palette</h2>
+          </div>
+        </div>
+        <div class="split" style="grid-template-columns: minmax(320px, 440px) minmax(320px, 520px)">
+          <div class="ln-modal" role="dialog" aria-label="New project">
+            <div class="ln-modal-head">
+              <div>
+                <h3 class="ln-modal-title">New project</h3>
+                <p class="ln-modal-desc">Projects group notes and tasks, and feed the AI context.</p>
+              </div>
+              <button class="ln-btn ln-btn--ghost ln-btn--icon ln-btn--sm" aria-label="Close"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-x" /></svg></button>
+            </div>
+            <div class="ln-modal-body stack">
+              <div class="ln-field">
+                <label class="ln-label" for="m-name">Name</label>
+                <input class="ln-input" id="m-name" value="Website redesign" />
+              </div>
+              <div class="ln-field">
+                <label class="ln-label" for="m-desc">Description</label>
+                <textarea class="ln-textarea" id="m-desc" style="min-height: 64px">Plan, copy and launch for the new site.</textarea>
+              </div>
+            </div>
+            <div class="ln-modal-foot">
+              <button class="ln-btn ln-btn--ghost">Cancel</button>
+              <button class="ln-btn ln-btn--primary">Create project</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="ln-palette">
+              <div class="ln-palette-search">
+                <svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-search" /></svg>
+                <span class="placeholder">Search notes, or type a command…</span>
+              </div>
+              <div class="ln-palette-list">
+                <div class="ln-menu-label">Notes</div>
+                <button class="ln-menu-item" data-active="true"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-note" /></svg>Chapter 3 outline<span class="ln-menu-shortcut">inbox</span></button>
+                <button class="ln-menu-item"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-note" /></svg>Data collection plan<span class="ln-menu-shortcut">thesis</span></button>
+                <div class="ln-menu-label">Commands</div>
+                <button class="ln-menu-item"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-ai" /></svg>Ask AI about this note<span class="ln-menu-shortcut">⌘J</span></button>
+                <button class="ln-menu-item"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-task" /></svg>New task<span class="ln-menu-shortcut">⌘⇧N</span></button>
+              </div>
+              <div class="ln-palette-foot">
+                <span><kbd class="ln-kbd">↑↓</kbd> move</span>
+                <span><kbd class="ln-kbd">↵</kbd> open</span>
+                <span><kbd class="ln-kbd">esc</kbd> close</span>
+              </div>
+            </div>
+            <p class="caption">Quick switcher and command palette share this compact list pattern.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9. Navigation / shell -->
+      <section class="section">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">09 · Navigation</div>
+            <h2>Workspace shell</h2>
+            <p class="section-note">A compact schematic of the shell from your sketch: activity rail, sidebar, main tabs and editor, right AI agent panel, status bar. This is a component preview, not a finished screen.</p>
+          </div>
+        </div>
+        <div class="shell">
+          <div class="shell-grid">
+            <nav class="shell-rail" aria-label="Sections">
+              <div class="rail-btn is-active"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-note" /></svg></div>
+              <div class="rail-btn"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-projects" /></svg></div>
+              <div class="rail-btn"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-task" /></svg></div>
+              <div class="rail-btn"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-calendar" /></svg></div>
+              <div class="rail-btn"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-graph" /></svg></div>
+              <div class="rail-btn"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-pen" /></svg></div>
+              <div class="rail-btn"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-mic" /></svg></div>
+              <div style="flex: 1"></div>
+              <div class="rail-btn"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-settings" /></svg></div>
+            </nav>
+            <div class="shell-top">
+              <div class="crumb">Notes / Chapter 3 outline</div>
+              <div class="top-right">
+                <span class="ln-badge">Thesis</span>
+                <span><kbd class="ln-kbd">⌘K</kbd></span>
+              </div>
+            </div>
+            <aside class="shell-side">
+              <div class="side-title">Thesis</div>
+              <div class="side-item is-active"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-note" /></svg>Chapter 3 outline</div>
+              <div class="side-item"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-note" /></svg>Data collection plan</div>
+              <div class="side-item"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-note" /></svg>Literature notes</div>
+              <div class="side-title" style="margin-top: 10px">Inbox</div>
+              <div class="side-item"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-folder" /></svg>Daily</div>
+              <div class="side-item"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-folder" /></svg>Archive</div>
+            </aside>
+            <div class="shell-main">
+              <div class="shell-tabs">
+                <div class="stab is-active"><svg style="width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-note" /></svg>Chapter 3 outline</div>
+                <div class="stab"><svg style="width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-note" /></svg>Data collection plan</div>
+                <div class="stab" style="border-right: 0; color: var(--ln-color-text-tertiary)"><svg style="width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-plus" /></svg></div>
+              </div>
+              <div class="shell-doc">
+                <div class="row" style="gap: 6px; margin-bottom: 8px">
+                  <span class="ln-badge ln-badge--accent">Thesis</span>
+                  <span class="ln-badge">private</span>
+                  <span class="ln-badge">draft</span>
+                </div>
+                <h3>Chapter 3 outline</h3>
+                <p>1. Introduction — research question and scope.</p>
+                <p>2. Method — interviews with 12 participants. See <span class="link">Data collection plan</span>.</p>
+                <p>3. Findings — themes and open questions.</p>
+                <p style="color: var(--ln-color-text-tertiary)">Autosaved · linked to 3 backlinks</p>
+              </div>
+            </div>
+            <aside class="shell-right">
+              <div class="shell-right-head"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-ai" /></svg>AI Agent <span class="ln-badge ln-badge--dot ln-badge--success" style="margin-left: auto">Local</span></div>
+              <div class="shell-right-body">
+                <div class="shell-msg is-user">What should I do today for the thesis?</div>
+                <div class="shell-msg">Finish the method section, then send the draft to your advisor. Sources below.</div>
+                <div class="row" style="gap: 5px">
+                  <button class="ln-chip" style="height: 22px; font-size: 10px"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-note" /></svg><span>Chapter 3 outline</span></button>
+                  <button class="ln-chip" style="height: 22px; font-size: 10px"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-task" /></svg><span>Send draft</span></button>
+                </div>
+              </div>
+            </aside>
+            <div class="shell-status">
+              <span><span class="dot"></span>Vault synced</span>
+              <span>2,000 notes</span>
+              <span>Index ready</span>
+              <span style="margin-left: auto">AI: localhost:11434</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 10. Icons -->
+      <section class="section">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">10 · Assets</div>
+            <h2>Icons</h2>
+            <p class="section-note">One family only (Lucide, MIT). 24 px grid, 1.75 px stroke, rounded ends. Sizes: 14, 16, 20 px. Icons are paired with labels; icon-only buttons need an aria-label and tooltip.</p>
+          </div>
+        </div>
+        <div class="row" style="gap: 8px">
+          <div class="icon-tile"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-note" /></svg>note</div>
+          <div class="icon-tile"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-folder" /></svg>folder</div>
+          <div class="icon-tile"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-search" /></svg>search</div>
+          <div class="icon-tile"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-projects" /></svg>projects</div>
+          <div class="icon-tile"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-task" /></svg>task</div>
+          <div class="icon-tile"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-calendar" /></svg>calendar</div>
+          <div class="icon-tile"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-ai" /></svg>ai</div>
+          <div class="icon-tile"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-graph" /></svg>graph</div>
+          <div class="icon-tile"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-pen" /></svg>whiteboard</div>
+          <div class="icon-tile"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-mic" /></svg>audio</div>
+          <div class="icon-tile"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-memory" /></svg>memory</div>
+          <div class="icon-tile"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-link" /></svg>link</div>
+          <div class="icon-tile"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-tag" /></svg>tag</div>
+          <div class="icon-tile"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-clock" /></svg>clock</div>
+          <div class="icon-tile"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-settings" /></svg>settings</div>
+          <div class="icon-tile"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-trash" /></svg>trash</div>
+          <div class="icon-tile"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-edit" /></svg>edit</div>
+          <div class="icon-tile"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-panel" /></svg>panel</div>
+          <div class="icon-tile"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-command" /></svg>command</div>
+          <div class="icon-tile"><svg style="fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round"><use href="#i-send" /></svg>send</div>
+        </div>
+      </section>
+
+      <!-- 11. State matrix -->
+      <section class="section">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">11 · Rules</div>
+            <h2>Component state summary</h2>
+            <p class="section-note">Full written rules are in docs/design/COMPONENT_STATES.md.</p>
+          </div>
+        </div>
+        <table class="matrix">
+          <thead>
+            <tr><th>Component</th><th>Default</th><th>Hover</th><th>Active / Selected</th><th>Focus</th><th>Disabled</th><th>Loading</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Button (primary)</td><td>accent bg, on-accent text</td><td>accent-hover</td><td>accent-active, scale 0.98</td><td>2px focus ring, 2px offset</td><td>45% opacity, no pointer</td><td>spinner + label, no pointer</td></tr>
+            <tr><td>Button (secondary)</td><td>surface, border, shadow-xs</td><td>surface-hover, border-strong</td><td>surface-active</td><td>2px focus ring</td><td>45% opacity</td><td>spinner + label</td></tr>
+            <tr><td>Button (ghost)</td><td>text-secondary, transparent</td><td>surface-hover, text</td><td>surface-active</td><td>2px focus ring</td><td>45% opacity</td><td>spinner + label</td></tr>
+            <tr><td>Input</td><td>surface, border</td><td>border-strong</td><td>accent border + 3px accent-subtle halo</td><td>same as active</td><td>surface-hover, text-disabled</td><td>not used; use spinner on action</td></tr>
+            <tr><td>Menu item</td><td>transparent</td><td>surface-hover</td><td>surface-selected, accent icon</td><td>surface-hover + ring</td><td>text-disabled, no pointer</td><td>not used</td></tr>
+            <tr><td>Tab</td><td>text-secondary</td><td>surface-hover, text</td><td>text + 2px accent underline</td><td>2px focus ring</td><td>45% opacity</td><td>not used</td></tr>
+            <tr><td>Checkbox / switch</td><td>border-strong / track border-strong</td><td>border accent</td><td>accent bg, on-accent check / knob moved</td><td>2px focus ring</td><td>45% opacity</td><td>not used</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+
+    <script src="preview.js"></script>
+  </body>
+</html>

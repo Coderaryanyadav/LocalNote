@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lattice — Study Workspace (Draft 3)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    [hidden] { display: none !important; }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D4D4CE;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #B8B8B0;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased selection:bg-light-primary-container selection:text-light-on-primary-container">
+
+  <!-- Root Desktop Shell -->
+  <div class="min-h-screen flex flex-col bg-light-surface text-light-on-surface">
+
+    <!-- Top Window Bar (Shell Parity) -->
+    <header class="h-10 shrink-0 bg-light-surface-container border-b border-light-outline-variant px-gutter-md flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <button
+          id="btn-toggle-rail"
+          type="button"
+          aria-label="Toggle navigation rail"
+          title="Toggle navigation rail (⌘B)"
+          class="inline-flex items-center justify-center w-7 h-7 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface transition-colors duration-state-change"
+        >
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_right</span>
+        </button>
+        <div class="flex items-center gap-gutter-xs shrink-0">
+          <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">hub</span>
+          <span class="font-title text-title-sm text-light-on-surface">Lattice</span>
+        </div>
+        <span class="text-light-outline-variant" aria-hidden="true">/</span>
+        <span class="font-body text-body-sm text-light-on-surface-variant truncate">Study Mode · Neuroscience 9.01</span>
+      </div>
+
+      <!-- Draft Layout Switcher (Matches Sketch: Draft 1, Draft 2, Draft 3) -->
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <div class="flex items-center bg-light-surface-container-high p-0.5 rounded-sm border border-light-outline-variant" role="group" aria-label="Study layout drafts">
+          <button
+            type="button"
+            data-draft="1"
+            class="draft-btn px-gutter-sm py-0.5 rounded-xs font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change"
+          >Draft 1</button>
+          <button
+            type="button"
+            data-draft="2"
+            class="draft-btn px-gutter-sm py-0.5 rounded-xs font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change"
+          >Draft 2</button>
+          <button
+            type="button"
+            data-draft="3"
+            class="draft-btn px-gutter-sm py-0.5 rounded-xs font-label text-label-sm bg-light-surface-container-lowest text-light-on-surface transition-colors duration-state-change"
+          >Draft 3 · 4-Pane</button>
+        </div>
+
+        <span class="inline-flex items-center gap-1.5 px-gutter-sm py-0.5 rounded-xs bg-success-container text-on-success-container font-label text-label-sm">
+          <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+          <span>Offline · Full Context</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- Main Workbench: Global Rail + 4-Pane Study Grid -->
+    <div class="flex-1 flex min-h-0 overflow-hidden">
+
+      <!-- 1. Global Navigation Rail (Shell Parity) -->
+      <nav
+        id="global-rail"
+        aria-label="Global navigation"
+        class="w-[48px] shrink-0 bg-light-surface-container border-r border-light-outline-variant flex flex-col justify-between py-gutter-sm px-gutter-xs transition-colors duration-panel-resize"
+      >
+        <ul class="flex flex-col gap-gutter-2xs" role="list">
+          <li>
+            <button type="button" data-rail="home" title="Home" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">home</span>
+              <span hidden class="rail-label font-label text-label-md truncate">Home</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-rail="workspace" title="Workspace" aria-current="page" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs bg-light-primary-container text-light-on-primary-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">folder_open</span>
+              <span hidden class="rail-label font-label text-label-md truncate">Workspace</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-rail="projects" title="Projects" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">workspaces</span>
+              <span hidden class="rail-label font-label text-label-md truncate">Projects</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-rail="tasks" title="Tasks" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">check_box</span>
+              <span hidden class="rail-label font-label text-label-md truncate">Tasks</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-rail="calendar" title="Calendar" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">calendar_today</span>
+              <span hidden class="rail-label font-label text-label-md truncate">Calendar</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-rail="graph" title="Knowledge Graph" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">scatter_plot</span>
+              <span hidden class="rail-label font-label text-label-md truncate">Knowledge Graph</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-rail="whiteboard" title="Whiteboard" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">draw</span>
+              <span hidden class="rail-label font-label text-label-md truncate">Whiteboard</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-rail="audio" title="Audio" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">mic</span>
+              <span hidden class="rail-label font-label text-label-md truncate">Audio</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-rail="ai-lab" title="AI Lab" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">science</span>
+              <span hidden class="rail-label font-label text-label-md truncate">AI Lab</span>
+            </button>
+          </li>
+        </ul>
+
+        <div class="pt-gutter-sm border-t border-light-outline-variant">
+          <button type="button" data-rail="settings" title="Settings" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">settings</span>
+            <span hidden class="rail-label font-label text-label-md truncate">Settings</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- 4-Pane Study Grid (Left: Textbook + Notes/Whiteboard | Right: YouTube + AI Agent) -->
+      <div id="study-grid" class="flex-1 min-w-0 grid grid-cols-12 min-h-0">
+
+        <!-- LEFT COLUMN (7 cols): Textbook (Top) + Notes/Whiteboard (Bottom) -->
+        <div id="left-col" class="col-span-7 flex flex-col min-h-0 border-r border-light-outline-variant">
+
+          <!-- PANE 1: TEXTBOOK -->
+          <section id="pane-textbook" aria-label="Textbook reader" class="flex-1 min-h-0 flex flex-col bg-light-surface border-b border-light-outline-variant">
+            <header class="h-9 shrink-0 bg-light-surface-container-low border-b border-light-outline-variant px-gutter-md flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-xs min-w-0">
+                <span class="material-symbols-outlined text-[16px] text-light-primary shrink-0" aria-hidden="true">menu_book</span>
+                <span class="font-label text-label-md text-light-on-surface truncate">Textbook · Cognitive Neuroscience (Ch. 4)</span>
+              </div>
+              <div class="flex items-center gap-gutter-sm shrink-0">
+                <button id="btn-prev-page" type="button" aria-label="Previous page" class="w-6 h-6 inline-flex items-center justify-center rounded-xs text-light-on-surface-variant hover:bg-light-surface-container">
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_left</span>
+                </button>
+                <span id="page-indicator" class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">p. 114 / 320</span>
+                <button id="btn-next-page" type="button" aria-label="Next page" class="w-6 h-6 inline-flex items-center justify-center rounded-xs text-light-on-surface-variant hover:bg-light-surface-container">
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_right</span>
+                </button>
+                <button id="btn-ask-highlight" type="button" class="px-gutter-sm py-0.5 rounded-xs bg-light-primary-container text-light-on-primary-container font-label text-label-sm hover:opacity-90">Ask AI on selection</button>
+              </div>
+            </header>
+
+            <div class="flex-1 overflow-y-auto px-gutter-xl py-gutter-md">
+              <article class="max-w-[64ch] mx-auto flex flex-col gap-gutter-md">
+                <div class="flex items-center justify-between font-mono text-mono-xs text-light-on-surface-variant">
+                  <span>Section 4.2 · Synaptic &amp; Systems Consolidation</span>
+                  <span>Local PDF · Indexed</span>
+                </div>
+                <h1 class="font-headline text-headline-md text-light-on-surface">Hippocampal–Neocortical Memory Transfer</h1>
+                <p class="font-body text-body-md text-light-on-surface text-pretty">
+                  During initial encoding, episodic traces are rapidly bound in the CA3–CA1 hippocampal circuit. <mark class="bg-light-primary-container text-light-on-primary-container px-1 rounded-xs">Over subsequent slow-wave sleep cycles, sharp-wave ripples (150–250 Hz) reactivate these ensembles at 10–20× compression, gradually stabilizing distributed cortical connections.</mark>
+                </p>
+                <figure class="border border-light-outline-variant rounded-md overflow-hidden bg-light-surface-container-lowest">
+                  <img src="../../images/memory_consolidation_diagram.jpg" alt="Hippocampal-neocortical consolidation schematic" class="w-full h-40 object-contain bg-light-surface">
+                  <figcaption class="px-gutter-md py-1.5 border-t border-light-outline-variant font-body text-body-sm text-light-on-surface-variant">
+                    Fig 4.2 — Replay-driven transfer reduces early forgetting slope across spaced intervals.
+                  </figcaption>
+                </figure>
+              </article>
+            </div>
+          </section>
+
+          <!-- PANE 2: NOTES / WHITEBOARD (Bottom-Left) -->
+          <section id="pane-notes-whiteboard" aria-label="Notes and Whiteboard" class="h-[44%] shrink-0 flex flex-col bg-light-surface">
+            <header class="h-9 shrink-0 bg-light-surface-container-low border-b border-light-outline-variant px-gutter-md flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-xs" role="tablist" aria-label="Notes or Whiteboard">
+                <button role="tab" aria-selected="true" data-nw-tab="notes" class="nw-tab inline-flex items-center gap-1 px-gutter-sm py-1 rounded-xs bg-light-surface-container-lowest border border-light-outline-variant font-label text-label-sm text-light-on-surface">
+                  <span class="material-symbols-outlined text-[14px] text-light-primary" aria-hidden="true">edit_note</span>
+                  <span>Notes</span>
+                </button>
+                <button role="tab" aria-selected="false" data-nw-tab="whiteboard" class="nw-tab inline-flex items-center gap-1 px-gutter-sm py-1 rounded-xs font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">draw</span>
+                  <span>Whiteboard</span>
+                </button>
+              </div>
+              <span class="font-mono text-mono-xs text-on-success-container bg-success-container px-gutter-xs py-0.5 rounded-xs">Synced to Context</span>
+            </header>
+
+            <!-- Notes View -->
+            <div id="view-notes" class="flex-1 overflow-y-auto px-gutter-xl py-gutter-md">
+              <div contenteditable="true" spellcheck="false" class="outline-none flex flex-col gap-gutter-sm font-body text-body-md text-light-on-surface">
+                <p class="font-title text-title-sm text-light-on-surface">Study Notes — Lecture 12 &amp; Ch. 4</p>
+                <ul class="list-disc pl-5 flex flex-col gap-1 text-light-on-surface">
+                  <li><strong>Key takeaway:</strong> Hippocampus = fast index; Neocortex = slow statistical store.</li>
+                  <li><strong>Link to FSRS:</strong> First sleep cycle raises initial stability <code class="font-mono text-mono-sm bg-light-surface-container px-1 rounded-xs">S₀</code>.</li>
+                  <li><strong>Open question:</strong> How does REM theta phase modulate ripple-spindle coupling?</li>
+                </ul>
+              </div>
+            </div>
+
+            <!-- Whiteboard View (Hidden by default) -->
+            <div id="view-whiteboard" hidden class="flex-1 overflow-hidden bg-light-surface p-gutter-md flex flex-col gap-gutter-xs">
+              <div class="flex items-center gap-gutter-xs">
+                <button type="button" class="px-gutter-sm py-0.5 rounded-xs bg-light-primary-container text-light-on-primary-container font-label text-label-sm">Pen</button>
+                <button type="button" class="px-gutter-sm py-0.5 rounded-xs border border-light-outline-variant font-label text-label-sm text-light-on-surface-variant">Box</button>
+                <button type="button" class="px-gutter-sm py-0.5 rounded-xs border border-light-outline-variant font-label text-label-sm text-light-on-surface-variant">Arrow</button>
+                <span class="font-mono text-mono-xs text-light-on-surface-variant ml-auto">Local SVG Canvas</span>
+              </div>
+              <div class="flex-1 rounded-md border border-light-outline-variant bg-light-surface-container-lowest flex items-center justify-center p-gutter-md">
+                <svg viewBox="0 0 460 120" class="w-full h-full max-h-28" aria-label="Concept sketch: Hippocampus to Neocortex">
+                  <rect x="16" y="28" width="130" height="60" rx="6" fill="#E8E8F8" stroke="#4338CA" stroke-width="1.5"/>
+                  <text x="81" y="54" text-anchor="middle" fill="#1C1C1E" font-size="12" font-family="Inter, sans-serif" font-weight="600">Hippocampus</text>
+                  <text x="81" y="72" text-anchor="middle" fill="#52525B" font-size="10" font-family="Source Code Pro, monospace">Fast Encoding</text>
+
+                  <line x1="146" y1="58" x2="218" y2="58" stroke="#4338CA" stroke-width="1.5"/>
+                  <polygon points="218,54 226,58 218,62" fill="#4338CA"/>
+                  <text x="186" y="48" text-anchor="middle" fill="#4338CA" font-size="10" font-family="Source Code Pro, monospace">150-250Hz</text>
+
+                  <rect x="228" y="28" width="196" height="60" rx="6" fill="#F3F3F1" stroke="#71717A" stroke-width="1.5"/>
+                  <text x="326" y="54" text-anchor="middle" fill="#1C1C1E" font-size="12" font-family="Inter, sans-serif" font-weight="600">Neocortex (Long-Term)</text>
+                  <text x="326" y="72" text-anchor="middle" fill="#52525B" font-size="10" font-family="Source Code Pro, monospace">Spaced Consolidation</text>
+                </svg>
+              </div>
+            </div>
+          </section>
+
+        </div>
+
+        <!-- RIGHT COLUMN (5 cols): YouTube (Top) + AI Agent (Bottom) -->
+        <div id="right-col" class="col-span-5 flex flex-col min-h-0">
+
+          <!-- PANE 3: YOUTUBE / LECTURE VIDEO (Top-Right) -->
+          <section id="pane-youtube" aria-label="Lecture video and transcript" class="h-[46%] shrink-0 flex flex-col bg-light-surface border-b border-light-outline-variant">
+            <header class="h-9 shrink-0 bg-light-surface-container-low border-b border-light-outline-variant px-gutter-md flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-xs min-w-0">
+                <span class="material-symbols-outlined text-[16px] text-light-error shrink-0" aria-hidden="true">smart_display</span>
+                <span class="font-label text-label-md text-light-on-surface truncate">YouTube · MIT 9.01 Lecture 12</span>
+              </div>
+              <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums shrink-0">Cached offline · 14:22 / 48:10</span>
+            </header>
+
+            <div class="flex-1 overflow-y-auto p-gutter-md flex flex-col gap-gutter-sm">
+              <!-- Compact Video Frame -->
+              <div class="rounded-md bg-light-inverse-surface text-light-inverse-on-surface p-gutter-md flex flex-col justify-between h-32 border border-light-outline-variant">
+                <div class="flex items-center justify-between">
+                  <span class="font-label text-label-sm text-light-inverse-on-surface">Sharp-Wave Ripples &amp; Sleep Consolidation</span>
+                  <span class="font-mono text-mono-xs tabular-nums">1.25×</span>
+                </div>
+                <div class="flex items-center justify-center">
+                  <button id="btn-play-video" type="button" aria-label="Play or pause lecture" class="w-9 h-9 rounded-full bg-light-primary text-light-on-primary inline-flex items-center justify-center hover:opacity-90">
+                    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">play_arrow</span>
+                  </button>
+                </div>
+                <div class="flex items-center gap-gutter-sm">
+                  <span id="video-time" class="font-mono text-mono-xs tabular-nums">14:22</span>
+                  <div class="flex-1 h-1.5 rounded-full bg-light-surface-container-highest overflow-hidden">
+                    <div class="bg-light-primary h-full" style="width: 30%;"></div>
+                  </div>
+                  <span class="font-mono text-mono-xs tabular-nums">48:10</span>
+                </div>
+              </div>
+
+              <!-- Clickable Timestamped Transcript Chapters -->
+              <div class="flex flex-col gap-gutter-2xs">
+                <span class="font-label text-label-sm text-light-on-surface-variant">Synced transcript (in AI context)</span>
+                <button type="button" data-ts="04:18" class="yt-ts flex items-center gap-gutter-sm px-gutter-xs py-1 rounded-xs hover:bg-light-surface-container-low text-left">
+                  <span class="font-mono text-mono-xs text-light-primary tabular-nums shrink-0">04:18</span>
+                  <span class="font-body text-body-sm text-light-on-surface truncate">CA3–CA1 replay bursts during NREM sleep</span>
+                </button>
+                <button type="button" data-ts="14:22" class="yt-ts flex items-center gap-gutter-sm px-gutter-xs py-1 rounded-xs bg-light-primary-container text-light-on-primary-container text-left">
+                  <span class="font-mono text-mono-xs tabular-nums shrink-0">14:22</span>
+                  <span class="font-body text-body-sm truncate">Why spacing beats massed cramming</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- PANE 4: AI AGENT (Bottom-Right: Free, Open Source, Offline, Full Context) -->
+          <section id="pane-ai-agent" aria-label="Offline AI Agent" class="flex-1 min-h-0 flex flex-col bg-light-surface-container-low">
+            <header class="h-9 shrink-0 bg-light-surface-container border-b border-light-outline-variant px-gutter-md flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-xs min-w-0">
+                <span class="material-symbols-outlined text-[16px] text-light-primary shrink-0" aria-hidden="true">neurology</span>
+                <span class="font-title text-title-sm text-light-on-surface truncate">AI Agent · Qwen-2.5-14B</span>
+              </div>
+              <span class="font-mono text-mono-xs text-light-on-primary-container bg-light-primary-container px-gutter-xs py-0.5 rounded-xs shrink-0">Open Source · Free</span>
+            </header>
+
+            <div id="agent-thread" class="flex-1 overflow-y-auto p-gutter-md flex flex-col gap-gutter-sm">
+              <div class="px-gutter-sm py-1 rounded-xs bg-light-surface-container border border-light-outline-variant font-mono text-mono-xs text-light-on-surface-variant">
+                Full Context: Textbook p.114 + Lecture 12 (14:22) + Study Notes
+              </div>
+
+              <div class="bg-light-surface-container-lowest p-gutter-sm rounded-sm border border-light-outline-variant flex flex-col gap-gutter-xs">
+                <div class="flex items-center justify-between">
+                  <span class="font-label text-label-sm text-light-primary">Offline Agent</span>
+                  <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">3 sources</span>
+                </div>
+                <p class="font-body text-body-sm text-light-on-surface text-pretty">
+                  Both <strong>Ch. 4 (p. 114)</strong> and <strong>Lecture 12 (14:22)</strong> show that spacing reviews across slow-wave sleep lets sharp-wave ripples transfer traces to neocortex, matching your note on <code class="font-mono text-mono-xs bg-light-surface-container px-1 rounded-xs">S₀</code> stability.
+                </p>
+                <div class="flex items-center gap-gutter-xs pt-gutter-2xs">
+                  <button id="btn-insert-note" type="button" class="px-gutter-sm py-0.5 rounded-xs bg-light-primary text-light-on-primary font-label text-label-sm hover:opacity-90">Add to Notes</button>
+                  <button type="button" class="agent-chip px-gutter-sm py-0.5 rounded-xs border border-light-outline-variant bg-light-surface-container-low font-label text-label-sm text-light-on-surface">Quiz me</button>
+                </div>
+              </div>
+            </div>
+
+            <form id="agent-form" class="p-gutter-sm border-t border-light-outline-variant bg-light-surface-container flex items-center gap-gutter-xs">
+              <input
+                id="agent-input"
+                type="text"
+                placeholder="Ask across Textbook, Video &amp; Notes..."
+                aria-label="Ask offline AI agent"
+                class="flex-1 min-w-0 px-gutter-sm py-1 rounded-xs bg-light-surface-container-lowest border border-light-outline-variant font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary"
+              >
+              <button type="submit" class="px-gutter-sm py-1 rounded-xs bg-light-primary text-light-on-primary font-label text-label-sm hover:opacity-90">Ask</button>
+            </form>
+          </section>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. Global Status Bar (Shell Parity) -->
+    <footer class="h-7 shrink-0 bg-light-surface-container border-t border-light-outline-variant px-gutter-md flex items-center justify-between gap-gutter-md overflow-x-auto">
+      <div class="flex items-center gap-gutter-md shrink-0">
+        <span class="inline-flex items-center gap-1.5 font-mono text-mono-xs text-light-on-surface">
+          <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+          <span>Qwen-2.5-14B (Open Source · Free)</span>
+        </span>
+        <span class="text-light-outline-variant" aria-hidden="true">|</span>
+        <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">Runtime: Ready · 6.4 GB VRAM</span>
+        <span class="text-light-outline-variant" aria-hidden="true">|</span>
+        <span class="font-mono text-mono-xs text-light-primary tabular-nums">Context: Full Sync (12 ms)</span>
+      </div>
+
+      <div class="flex items-center gap-gutter-md shrink-0">
+        <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">Index: 1,428 chunks</span>
+        <span class="text-light-outline-variant" aria-hidden="true">|</span>
+        <span class="inline-flex items-center gap-1 font-mono text-mono-xs text-on-success-container bg-success-container px-1.5 py-0.5 rounded-xs">
+          <span class="material-symbols-outlined text-[12px]" aria-hidden="true">cloud_off</span>
+          <span>Offline</span>
+        </span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    // Toggle rail
+    const rail = document.getElementById('global-rail');
+    document.getElementById('btn-toggle-rail').addEventListener('click', () => {
+      const isCollapsed = rail.classList.contains('w-[48px]');
+      rail.classList.toggle('w-[48px]', !isCollapsed);
+      rail.classList.toggle('w-[172px]', isCollapsed);
+      document.querySelectorAll('.rail-label').forEach(el => { el.hidden = !isCollapsed; });
+    });
+
+    // Notes vs Whiteboard toggle
+    document.querySelectorAll('.nw-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        const target = tab.dataset.nwTab;
+        document.querySelectorAll('.nw-tab').forEach(t => {
+          const active = t.dataset.nwTab === target;
+          t.setAttribute('aria-selected', String(active));
+          t.classList.toggle('bg-light-surface-container-lowest', active);
+          t.classList.toggle('border', active);
+          t.classList.toggle('border-light-outline-variant', active);
+          t.classList.toggle('text-light-on-surface', active);
+          t.classList.toggle('text-light-on-surface-variant', !active);
+        });
+        document.getElementById('view-notes').hidden = target !== 'notes';
+        document.getElementById('view-whiteboard').hidden = target !== 'whiteboard';
+      });
+    });
+
+    // Draft 1 / Draft 2 / Draft 3 switcher (matches user's sketch)
+    const paneTextbook = document.getElementById('pane-textbook');
+    const paneNW = document.getElementById('pane-notes-whiteboard');
+    const paneYT = document.getElementById('pane-youtube');
+    const leftCol = document.getElementById('left-col');
+    const rightCol = document.getElementById('right-col');
+
+    document.querySelectorAll('.draft-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.draft-btn').forEach(b => {
+          b.classList.remove('bg-light-surface-container-lowest', 'text-light-on-surface');
+          b.classList.add('text-light-on-surface-variant');
+        });
+        btn.classList.add('bg-light-surface-container-lowest', 'text-light-on-surface');
+        btn.classList.remove('text-light-on-surface-variant');
+
+        const d = btn.dataset.draft;
+        if (d === '1') {
+          // Draft 1: Textbook | YouTube + AI
+          paneNW.hidden = true;
+          paneYT.hidden = false;
+          leftCol.appendChild(paneNW);
+        } else if (d === '2') {
+          // Draft 2: Textbook | Notes + AI
+          paneYT.hidden = true;
+          paneNW.hidden = false;
+          rightCol.prepend(paneNW);
+          paneNW.classList.add('h-[46%]');
+        } else {
+          // Draft 3: 4-Pane (Textbook + Notes/Whiteboard | YouTube + AI)
+          paneYT.hidden = false;
+          paneNW.hidden = false;
+          leftCol.appendChild(paneNW);
+        }
+      });
+    });
+
+    // Page navigation
+    let page = 114;
+    const pageEl = document.getElementById('page-indicator');
+    document.getElementById('btn-prev-page').addEventListener('click', () => {
+      if (page > 1) pageEl.textContent = `p. ${--page} / 320`;
+    });
+    document.getElementById('btn-next-page').addEventListener('click', () => {
+      if (page < 320) pageEl.textContent = `p. ${++page} / 320`;
+    });
+
+    // Transcript timestamp jump
+    document.querySelectorAll('.yt-ts').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('video-time').textContent = btn.dataset.ts;
+      });
+    });
+
+    // AI Agent ask & insert into Notes
+    document.getElementById('btn-insert-note').addEventListener('click', () => {
+      const ul = document.querySelector('#view-notes ul');
+      ul.insertAdjacentHTML('beforeend', `<li class="text-light-primary"><strong>AI Note:</strong> Slow-wave sleep sharp-wave ripples drive neocortical consolidation (Ch. 4, Lec 12).</li>`);
+    });
+
+    document.getElementById('btn-ask-highlight').addEventListener('click', () => {
+      document.getElementById('agent-input').value = 'Explain sharp-wave ripples (150-250 Hz) in simple terms';
+    });
+
+    document.getElementById('agent-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('agent-input');
+      const q = input.value.trim();
+      if (!q) return;
+      document.getElementById('agent-thread').insertAdjacentHTML('beforeend', `
+        <div class="bg-light-surface-container p-gutter-xs rounded-sm border border-light-outline-variant font-body text-body-sm text-light-on-surface"><strong>You:</strong> ${q}</div>
+        <div class="bg-light-surface-container-lowest p-gutter-sm rounded-sm border border-light-outline-variant font-body text-body-sm text-light-on-surface"><strong>Offline Agent:</strong> Based on Ch. 4 p.114 and Lecture 12, compressed replay during NREM sleep strengthens cortical-cortical synapses without interfering with waking encoding.</div>
+      `);
+      input.value = '';
+    });
+  </script>
+</body>
+</html>

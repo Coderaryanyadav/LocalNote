@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lattice — Context Inspector</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    [hidden] { display: none !important; }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D4D4CE;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #B8B8B0;
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased selection:bg-light-primary-container selection:text-light-on-primary-container">
+
+  <!-- Root Desktop Shell -->
+  <div class="min-h-screen flex flex-col bg-light-surface text-light-on-surface">
+
+    <!-- Top Window Bar (Shell Parity) -->
+    <header class="h-10 shrink-0 bg-light-surface-container border-b border-light-outline-variant px-gutter-md flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <button
+          id="btn-toggle-rail"
+          type="button"
+          aria-label="Toggle navigation rail"
+          title="Toggle navigation rail (⌘B)"
+          class="inline-flex items-center justify-center w-7 h-7 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface transition-colors duration-state-change"
+        >
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_right</span>
+        </button>
+        <div class="flex items-center gap-gutter-xs shrink-0">
+          <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">hub</span>
+          <span class="font-title text-title-sm text-light-on-surface">Lattice</span>
+        </div>
+        <span class="text-light-outline-variant" aria-hidden="true">/</span>
+        <span class="font-body text-body-sm text-light-on-surface-variant truncate">Cognitive Systems Lab</span>
+        <span class="text-light-outline-variant" aria-hidden="true">/</span>
+        <span class="font-label text-label-md text-light-on-surface truncate">Context Inspector</span>
+      </div>
+
+      <!-- Global Context Actions -->
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <span id="last-sync-badge" class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">Last sync: 23:50:16 (12 ms)</span>
+        <button
+          id="btn-clear-convo"
+          type="button"
+          class="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-xs bg-light-surface-container-lowest border border-light-outline-variant font-label text-label-sm text-light-on-surface hover:bg-light-surface-container-high transition-colors duration-state-change"
+        >
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">delete_sweep</span>
+          <span>Clear conversation context</span>
+        </button>
+        <button
+          id="btn-resync-index"
+          type="button"
+          class="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-xs bg-light-primary text-light-on-primary font-label text-label-sm hover:opacity-90 transition-opacity duration-state-change"
+        >
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">sync</span>
+          <span>Re-sync index</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workbench: Global Rail + Context Inspector Body -->
+    <div class="flex-1 flex min-h-0 overflow-hidden">
+
+      <!-- 1. Global Navigation Rail (Shell Parity) -->
+      <nav
+        id="global-rail"
+        aria-label="Global navigation"
+        class="w-[48px] shrink-0 bg-light-surface-container border-r border-light-outline-variant flex flex-col justify-between py-gutter-sm px-gutter-xs transition-colors duration-panel-resize"
+      >
+        <ul class="flex flex-col gap-gutter-2xs" role="list">
+          <li>
+            <button type="button" data-rail="home" title="Home" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">home</span>
+              <span hidden class="rail-label font-label text-label-md truncate">Home</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-rail="workspace" title="Workspace" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">folder_open</span>
+              <span hidden class="rail-label font-label text-label-md truncate">Workspace</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-rail="projects" title="Projects" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">workspaces</span>
+              <span hidden class="rail-label font-label text-label-md truncate">Projects</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-rail="tasks" title="Tasks" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">check_box</span>
+              <span hidden class="rail-label font-label text-label-md truncate">Tasks</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-rail="calendar" title="Calendar" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">calendar_today</span>
+              <span hidden class="rail-label font-label text-label-md truncate">Calendar</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-rail="graph" title="Knowledge Graph" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">scatter_plot</span>
+              <span hidden class="rail-label font-label text-label-md truncate">Knowledge Graph</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-rail="whiteboard" title="Whiteboard" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">draw</span>
+              <span hidden class="rail-label font-label text-label-md truncate">Whiteboard</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-rail="audio" title="Audio" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">mic</span>
+              <span hidden class="rail-label font-label text-label-md truncate">Audio</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-rail="ai-lab" title="AI Lab · Context Inspector" aria-current="page" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs bg-light-primary-container text-light-on-primary-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">science</span>
+              <span hidden class="rail-label font-label text-label-md truncate">AI Lab</span>
+            </button>
+          </li>
+        </ul>
+
+        <div class="pt-gutter-sm border-t border-light-outline-variant">
+          <button type="button" data-rail="settings" title="Settings" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">settings</span>
+            <span hidden class="rail-label font-label text-label-md truncate">Settings</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- Main Inspector Area -->
+      <main class="flex-1 min-w-0 flex flex-col min-h-0 bg-light-surface">
+
+        <!-- AI Context Health Strip -->
+        <section aria-label="AI Context Health" class="shrink-0 bg-light-surface-container-low border-b border-light-outline-variant px-gutter-xl py-gutter-md flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-md flex-wrap">
+            <div class="flex items-center gap-gutter-sm">
+              <h1 class="font-headline text-headline-sm text-light-on-surface">AI Context Engine — Live Payload</h1>
+              <span class="inline-flex items-center gap-1.5 px-gutter-sm py-0.5 rounded-xs bg-success-container text-on-success-container font-label text-label-sm">
+                <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+                <span id="health-retrieval-status">Retrieval: Hybrid BM25 + Cosine · Ready</span>
+              </span>
+            </div>
+
+            <!-- Health Telemetry Inline Metrics -->
+            <div class="flex items-center gap-gutter-lg flex-wrap font-mono text-mono-xs text-light-on-surface-variant tabular-nums">
+              <span>Indexing: <strong class="text-light-on-surface font-medium">100% (1,428 chunks)</strong></span>
+              <span>Updated: <strong id="health-last-update" class="text-light-on-surface font-medium">12s ago</strong></span>
+              <span>Sources: <strong id="health-sources-count" class="text-light-on-surface font-medium">12 active / 14 total</strong></span>
+              <span>Pending: <strong id="health-pending" class="text-light-on-surface font-medium">0</strong></span>
+            </div>
+          </div>
+
+          <!-- Model Context Utilization Bar -->
+          <div class="flex items-center gap-gutter-md">
+            <div class="flex-1 flex flex-col gap-1">
+              <div class="w-full h-2 rounded-full bg-light-surface-container-high overflow-hidden flex">
+                <div id="bar-active" class="bg-light-primary h-full transition-all duration-panel-resize" style="width: 24%;" title="Active Context"></div>
+                <div id="bar-memory" class="bg-light-secondary h-full transition-all duration-panel-resize" style="width: 4%;" title="Persistent Memory"></div>
+                <div id="bar-retrieved" class="bg-light-tertiary h-full transition-all duration-panel-resize" style="width: 21%;" title="Retrieved Context"></div>
+                <div id="bar-convo" class="bg-light-outline h-full transition-all duration-panel-resize" style="width: 5%;" title="Conversation Buffer"></div>
+              </div>
+              <div class="flex items-center justify-between gap-gutter-md flex-wrap">
+                <div class="flex items-center gap-gutter-md font-label text-label-sm text-light-on-surface-variant">
+                  <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-xs bg-light-primary" aria-hidden="true"></span>Active Context (<span id="tok-active" class="font-mono tabular-nums">2,048</span>)</span>
+                  <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-xs bg-light-secondary" aria-hidden="true"></span>Persistent Memory (<span id="tok-memory" class="font-mono tabular-nums">264</span>)</span>
+                  <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-xs bg-light-tertiary" aria-hidden="true"></span>Retrieved (<span id="tok-retrieved" class="font-mono tabular-nums">1,660</span>)</span>
+                  <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-xs bg-light-outline" aria-hidden="true"></span>Conversation (<span id="tok-convo" class="font-mono tabular-nums">410</span>)</span>
+                </div>
+                <span id="total-utilization" class="font-mono text-mono-xs text-light-on-surface tabular-nums font-medium">4,382 / 8,192 tokens (53.5%)</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Layer Filter Tabs + Search Bar -->
+        <div class="shrink-0 bg-light-surface border-b border-light-outline-variant px-gutter-xl py-gutter-xs flex items-center justify-between gap-gutter-md flex-wrap">
+          <div role="tablist" aria-label="Context layers" class="flex items-center gap-gutter-xs">
+            <button role="tab" aria-selected="true" data-layer-tab="all" class="layer-tab px-gutter-md py-1.5 rounded-xs font-label text-label-md bg-light-primary-container text-light-on-primary-container transition-colors duration-state-change">All Layers</button>
+            <button role="tab" aria-selected="false" data-layer-tab="active" class="layer-tab px-gutter-md py-1.5 rounded-xs font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change">Active Context</button>
+            <button role="tab" aria-selected="false" data-layer-tab="memory" class="layer-tab px-gutter-md py-1.5 rounded-xs font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change">Persistent Memory</button>
+            <button role="tab" aria-selected="false" data-layer-tab="retrieved" class="layer-tab px-gutter-md py-1.5 rounded-xs font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change">Retrieved Context</button>
+          </div>
+
+          <div class="relative flex items-center w-64">
+            <span class="material-symbols-outlined text-[15px] text-light-on-surface-variant absolute left-2.5 pointer-events-none" aria-hidden="true">search</span>
+            <input
+              id="inspector-filter"
+              type="search"
+              placeholder="Filter sources, facts, or chunks..."
+              aria-label="Filter context sources"
+              class="w-full pl-8 pr-gutter-sm py-1 rounded-xs bg-light-surface-container-lowest border border-light-outline-variant font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary"
+            >
+          </div>
+        </div>
+
+        <!-- Two-Column Inspection Body: Left/Center Layers + Right Event Timeline -->
+        <div class="flex-1 flex min-h-0 overflow-hidden">
+
+          <!-- Left/Center: Active Context, Persistent Memory, Retrieved Context -->
+          <div class="flex-1 overflow-y-auto px-gutter-xl py-gutter-lg flex flex-col gap-gutter-xl">
+
+            <!-- 1. ACTIVE CONTEXT -->
+            <section id="section-active" data-layer-section="active" aria-labelledby="heading-active" class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-gutter-sm">
+                  <h2 id="heading-active" class="font-headline text-headline-sm text-light-on-surface">Active Context</h2>
+                  <span class="px-gutter-xs py-0.5 rounded-xs bg-light-primary-container text-light-on-primary-container font-mono text-mono-xs tabular-nums">Live buffer</span>
+                </div>
+                <span class="font-body text-body-sm text-light-on-surface-variant">Injected automatically from current workspace state</span>
+              </div>
+
+              <div class="border border-light-outline-variant rounded-md bg-light-surface-container-lowest overflow-hidden">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="bg-light-surface-container-low border-b border-light-outline-variant">
+                      <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant w-44">Signal</th>
+                      <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Current Value</th>
+                      <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant w-24 text-right">Tokens</th>
+                      <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant w-32 text-right">Controls</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-light-outline-variant font-body text-body-sm">
+                    <tr class="source-row" data-category="active" data-tokens="1680">
+                      <td class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface">Open document</td>
+                      <td class="px-gutter-md py-gutter-sm">
+                        <span class="font-medium text-light-on-surface">Spaced Repetition &amp; Consolidation.md</span>
+                        <span class="block font-mono text-mono-xs text-light-on-surface-variant">Neuroscience &amp; Memory/ · Modified 12s ago</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs tabular-nums">1,680</td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <div class="inline-flex items-center gap-gutter-xs">
+                          <button type="button" data-inspect-id="doc-spaced" class="btn-inspect px-gutter-xs py-0.5 rounded-xs border border-light-outline-variant text-light-on-surface hover:border-light-primary font-label text-label-sm">Inspect</button>
+                          <input type="checkbox" checked aria-label="Include open document" class="source-toggle rounded-xs text-light-primary focus:ring-light-primary">
+                        </div>
+                      </td>
+                    </tr>
+                    <tr class="source-row" data-category="active" data-tokens="48">
+                      <td class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface">Selected text</td>
+                      <td class="px-gutter-md py-gutter-sm">
+                        <span class="font-mono text-mono-xs bg-light-surface-container px-1.5 py-0.5 rounded-xs text-light-on-surface">"Forgetting curve follows a power-law decay..."</span>
+                        <span class="block font-mono text-mono-xs text-light-on-surface-variant mt-0.5">Lines 24–27 · Active cursor</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs tabular-nums">48</td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <div class="inline-flex items-center gap-gutter-xs">
+                          <button type="button" data-inspect-id="sel-text" class="btn-inspect px-gutter-xs py-0.5 rounded-xs border border-light-outline-variant text-light-on-surface hover:border-light-primary font-label text-label-sm">Inspect</button>
+                          <input type="checkbox" checked aria-label="Include selected text" class="source-toggle rounded-xs text-light-primary focus:ring-light-primary">
+                        </div>
+                      </td>
+                    </tr>
+                    <tr class="source-row" data-category="active" data-tokens="240">
+                      <td class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface">Active project</td>
+                      <td class="px-gutter-md py-gutter-sm">
+                        <span class="text-light-on-surface">Cognitive Systems Lab — Memory Modeling</span>
+                        <span class="block font-mono text-mono-xs text-light-on-surface-variant">Workspace root · 14 linked notes</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs tabular-nums">240</td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <input type="checkbox" checked aria-label="Include active project" class="source-toggle rounded-xs text-light-primary focus:ring-light-primary">
+                      </td>
+                    </tr>
+                    <tr class="source-row" data-category="active" data-tokens="44">
+                      <td class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface">Open panels</td>
+                      <td class="px-gutter-md py-gutter-sm text-light-on-surface-variant">Explorer (212px) · Editor (Primary) · Outline &amp; Backlinks · AI Panel (296px)</td>
+                      <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs tabular-nums">44</td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <input type="checkbox" checked aria-label="Include open panels" class="source-toggle rounded-xs text-light-primary focus:ring-light-primary">
+                      </td>
+                    </tr>
+                    <tr class="source-row" data-category="active" data-tokens="36">
+                      <td class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface">User activity</td>
+                      <td class="px-gutter-md py-gutter-sm text-light-on-surface-variant">Editing §2 Optimal Review Intervals · Idle 12s</td>
+                      <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs tabular-nums">36</td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <input type="checkbox" checked aria-label="Include user activity" class="source-toggle rounded-xs text-light-primary focus:ring-light-primary">
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <!-- 2. PERSISTENT MEMORY -->
+            <section id="section-memory" data-layer-section="memory" aria-labelledby="heading-memory" class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-gutter-sm">
+                  <h2 id="heading-memory" class="font-headline text-headline-sm text-light-on-surface">Persistent Memory</h2>
+                  <span class="px-gutter-xs py-0.5 rounded-xs bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-xs tabular-nums">5 entries</span>
+                </div>
+                <span class="font-body text-body-sm text-light-on-surface-variant">Long-lived facts, preferences, and decisions stored locally</span>
+              </div>
+
+              <div class="border border-light-outline-variant rounded-md bg-light-surface-container-lowest overflow-hidden">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="bg-light-surface-container-low border-b border-light-outline-variant">
+                      <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant w-36">Category</th>
+                      <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Stored Memory</th>
+                      <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant w-20 text-right">Tokens</th>
+                      <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant w-44 text-right">Controls</th>
+                    </tr>
+                  </thead>
+                  <tbody id="memory-tbody" class="divide-y divide-light-outline-variant font-body text-body-sm">
+                    <tr class="source-row" data-category="memory" data-tokens="64">
+                      <td class="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant">User preference</td>
+                      <td class="px-gutter-md py-gutter-sm memory-text text-light-on-surface">Prefer concise technical prose without marketing filler; use SI units and tabular metrics.</td>
+                      <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs tabular-nums">64</td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <div class="inline-flex items-center gap-gutter-xs">
+                          <button type="button" class="btn-pin px-gutter-xs py-0.5 rounded-xs bg-light-primary-container text-light-on-primary-container font-label text-label-sm" aria-pressed="true">Pinned</button>
+                          <button type="button" class="btn-correct px-gutter-xs py-0.5 rounded-xs border border-light-outline-variant text-light-on-surface hover:border-light-primary font-label text-label-sm">Correct</button>
+                          <input type="checkbox" checked aria-label="Enable user preference memory" class="source-toggle rounded-xs text-light-primary focus:ring-light-primary">
+                        </div>
+                      </td>
+                    </tr>
+                    <tr class="source-row" data-category="memory" data-tokens="42">
+                      <td class="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant">Important fact</td>
+                      <td class="px-gutter-md py-gutter-sm memory-text text-light-on-surface">Target recall probability for FSRS-4.5 experiments is fixed at R = 0.90.</td>
+                      <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs tabular-nums">42</td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <div class="inline-flex items-center gap-gutter-xs">
+                          <button type="button" class="btn-pin px-gutter-xs py-0.5 rounded-xs bg-light-primary-container text-light-on-primary-container font-label text-label-sm" aria-pressed="true">Pinned</button>
+                          <button type="button" class="btn-correct px-gutter-xs py-0.5 rounded-xs border border-light-outline-variant text-light-on-surface hover:border-light-primary font-label text-label-sm">Correct</button>
+                          <input type="checkbox" checked aria-label="Enable important fact memory" class="source-toggle rounded-xs text-light-primary focus:ring-light-primary">
+                        </div>
+                      </td>
+                    </tr>
+                    <tr class="source-row" data-category="memory" data-tokens="58">
+                      <td class="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant">Project decision</td>
+                      <td class="px-gutter-md py-gutter-sm memory-text text-light-on-surface">Use local Qwen-2.5-14B Q4_K_M with 8,192-token context ceiling for all offline synthesis.</td>
+                      <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs tabular-nums">58</td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <div class="inline-flex items-center gap-gutter-xs">
+                          <button type="button" class="btn-pin px-gutter-xs py-0.5 rounded-xs border border-light-outline-variant text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm" aria-pressed="false">Pin</button>
+                          <button type="button" class="btn-correct px-gutter-xs py-0.5 rounded-xs border border-light-outline-variant text-light-on-surface hover:border-light-primary font-label text-label-sm">Correct</button>
+                          <input type="checkbox" checked aria-label="Enable project decision memory" class="source-toggle rounded-xs text-light-primary focus:ring-light-primary">
+                        </div>
+                      </td>
+                    </tr>
+                    <tr class="source-row" data-category="memory" data-tokens="48">
+                      <td class="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant">Long-term goal</td>
+                      <td class="px-gutter-md py-gutter-sm memory-text text-light-on-surface">Synthesize biological synaptic consolidation mechanisms with algorithmic spaced repetition.</td>
+                      <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs tabular-nums">48</td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <div class="inline-flex items-center gap-gutter-xs">
+                          <button type="button" class="btn-pin px-gutter-xs py-0.5 rounded-xs border border-light-outline-variant text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm" aria-pressed="false">Pin</button>
+                          <button type="button" class="btn-correct px-gutter-xs py-0.5 rounded-xs border border-light-outline-variant text-light-on-surface hover:border-light-primary font-label text-label-sm">Correct</button>
+                          <input type="checkbox" checked aria-label="Enable long-term goal memory" class="source-toggle rounded-xs text-light-primary focus:ring-light-primary">
+                        </div>
+                      </td>
+                    </tr>
+                    <tr class="source-row" data-category="memory" data-tokens="52">
+                      <td class="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant">Saved knowledge</td>
+                      <td class="px-gutter-md py-gutter-sm memory-text text-light-on-surface">Hippocampal sharp-wave ripples occur at 150–250 Hz during NREM slow-wave sleep.</td>
+                      <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs tabular-nums">52</td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <div class="inline-flex items-center gap-gutter-xs">
+                          <button type="button" class="btn-pin px-gutter-xs py-0.5 rounded-xs border border-light-outline-variant text-light-on-surface-variant hover:text-light-on-surface font-label text-label-sm" aria-pressed="false">Pin</button>
+                          <button type="button" class="btn-correct px-gutter-xs py-0.5 rounded-xs border border-light-outline-variant text-light-on-surface hover:border-light-primary font-label text-label-sm">Correct</button>
+                          <input type="checkbox" checked aria-label="Enable saved knowledge memory" class="source-toggle rounded-xs text-light-primary focus:ring-light-primary">
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <!-- 3. RETRIEVED CONTEXT -->
+            <section id="section-retrieved" data-layer-section="retrieved" aria-labelledby="heading-retrieved" class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-gutter-sm">
+                  <h2 id="heading-retrieved" class="font-headline text-headline-sm text-light-on-surface">Retrieved Context</h2>
+                  <span class="px-gutter-xs py-0.5 rounded-xs bg-light-tertiary-container text-light-on-tertiary-container font-mono text-mono-xs tabular-nums">5 ranked sources</span>
+                </div>
+                <span class="font-body text-body-sm text-light-on-surface-variant">Hybrid local vector + BM25 retrieval from vault index</span>
+              </div>
+
+              <div class="border border-light-outline-variant rounded-md bg-light-surface-container-lowest overflow-hidden">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="bg-light-surface-container-low border-b border-light-outline-variant">
+                      <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant w-36">Source Type</th>
+                      <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Title &amp; Provenance</th>
+                      <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant w-20 text-right">Score</th>
+                      <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant w-20 text-right">Tokens</th>
+                      <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant w-48 text-right">Controls</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-light-outline-variant font-body text-body-sm">
+                    <tr class="source-row" data-category="retrieved" data-tokens="420">
+                      <td class="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant">Related doc</td>
+                      <td class="px-gutter-md py-gutter-sm">
+                        <span class="font-medium text-light-on-surface">Hippocampal Replay Mechanisms.md</span>
+                        <span class="block font-mono text-mono-xs text-light-on-surface-variant">Backlink · Chunk #08 · Synced 12s ago</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs text-light-primary tabular-nums">0.94</td>
+                      <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs tabular-nums">420</td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <div class="inline-flex items-center gap-gutter-xs">
+                          <button type="button" data-inspect-id="doc-hippo" class="btn-inspect px-gutter-xs py-0.5 rounded-xs border border-light-outline-variant text-light-on-surface hover:border-light-primary font-label text-label-sm">Inspect</button>
+                          <button type="button" class="btn-exclude px-gutter-xs py-0.5 rounded-xs border border-light-outline-variant text-light-on-surface-variant hover:text-light-error font-label text-label-sm">Exclude</button>
+                          <input type="checkbox" checked aria-label="Include Hippocampal Replay Mechanisms" class="source-toggle rounded-xs text-light-primary focus:ring-light-primary">
+                        </div>
+                      </td>
+                    </tr>
+                    <tr class="source-row" data-category="retrieved" data-tokens="620">
+                      <td class="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant">Semantic search</td>
+                      <td class="px-gutter-md py-gutter-sm">
+                        <span class="font-medium text-light-on-surface">FSRS-4.5 Scheduling Algorithm.md</span>
+                        <span class="block font-mono text-mono-xs text-light-on-surface-variant">Direct wikilink · Chunk #14 · Synced 12s ago</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs text-light-primary tabular-nums">0.89</td>
+                      <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs tabular-nums">620</td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <div class="inline-flex items-center gap-gutter-xs">
+                          <button type="button" data-inspect-id="doc-fsrs" class="btn-inspect px-gutter-xs py-0.5 rounded-xs border border-light-outline-variant text-light-on-surface hover:border-light-primary font-label text-label-sm">Inspect</button>
+                          <button type="button" class="btn-exclude px-gutter-xs py-0.5 rounded-xs border border-light-outline-variant text-light-on-surface-variant hover:text-light-error font-label text-label-sm">Exclude</button>
+                          <input type="checkbox" checked aria-label="Include FSRS-4.5 Scheduling Algorithm" class="source-toggle rounded-xs text-light-primary focus:ring-light-primary">
+                        </div>
+                      </td>
+                    </tr>
+                    <tr class="source-row" data-category="retrieved" data-tokens="195">
+                      <td class="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant">Relevant task</td>
+                      <td class="px-gutter-md py-gutter-sm">
+                        <span class="font-medium text-light-on-surface">TASK-104: Benchmark FSRS stability decay</span>
+                        <span class="block font-mono text-mono-xs text-light-on-surface-variant">In Progress · Due Dec 24 · Linked to Cognitive Lab</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs text-light-on-surface-variant tabular-nums">0.82</td>
+                      <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs tabular-nums">195</td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <div class="inline-flex items-center gap-gutter-xs">
+                          <button type="button" data-inspect-id="task-104" class="btn-inspect px-gutter-xs py-0.5 rounded-xs border border-light-outline-variant text-light-on-surface hover:border-light-primary font-label text-label-sm">Inspect</button>
+                          <button type="button" class="btn-exclude px-gutter-xs py-0.5 rounded-xs border border-light-outline-variant text-light-on-surface-variant hover:text-light-error font-label text-label-sm">Exclude</button>
+                          <input type="checkbox" checked aria-label="Include TASK-104" class="source-toggle rounded-xs text-light-primary focus:ring-light-primary">
+                        </div>
+                      </td>
+                    </tr>
+                    <tr class="source-row" data-category="retrieved" data-tokens="240">
+                      <td class="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant">Project info</td>
+                      <td class="px-gutter-md py-gutter-sm">
+                        <span class="font-medium text-light-on-surface">Project Spec: Local RAG Context Engine v2</span>
+                        <span class="block font-mono text-mono-xs text-light-on-surface-variant">Projects/ · Architecture constraints</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs text-light-on-surface-variant tabular-nums">0.79</td>
+                      <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs tabular-nums">240</td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <div class="inline-flex items-center gap-gutter-xs">
+                          <button type="button" data-inspect-id="proj-rag" class="btn-inspect px-gutter-xs py-0.5 rounded-xs border border-light-outline-variant text-light-on-surface hover:border-light-primary font-label text-label-sm">Inspect</button>
+                          <button type="button" class="btn-exclude px-gutter-xs py-0.5 rounded-xs border border-light-outline-variant text-light-on-surface-variant hover:text-light-error font-label text-label-sm">Exclude</button>
+                          <input type="checkbox" checked aria-label="Include Project Spec" class="source-toggle rounded-xs text-light-primary focus:ring-light-primary">
+                        </div>
+                      </td>
+                    </tr>
+                    <tr class="source-row" data-category="retrieved" data-tokens="185">
+                      <td class="px-gutter-md py-gutter-sm font-label text-label-sm text-light-on-surface-variant">Past chat</td>
+                      <td class="px-gutter-md py-gutter-sm">
+                        <span class="font-medium text-light-on-surface">Thread #41: "FSRS decay vs SM-2 ease factor"</span>
+                        <span class="block font-mono text-mono-xs text-light-on-surface-variant">Yesterday · 4 turns summarized</span>
+                      </td>
+                      <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs text-light-on-surface-variant tabular-nums">0.76</td>
+                      <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs tabular-nums">185</td>
+                      <td class="px-gutter-md py-gutter-sm text-right">
+                        <div class="inline-flex items-center gap-gutter-xs">
+                          <button type="button" data-inspect-id="chat-41" class="btn-inspect px-gutter-xs py-0.5 rounded-xs border border-light-outline-variant text-light-on-surface hover:border-light-primary font-label text-label-sm">Inspect</button>
+                          <button type="button" class="btn-exclude px-gutter-xs py-0.5 rounded-xs border border-light-outline-variant text-light-on-surface-variant hover:text-light-error font-label text-label-sm">Exclude</button>
+                          <input type="checkbox" checked aria-label="Include Past Chat Thread #41" class="source-toggle rounded-xs text-light-primary focus:ring-light-primary">
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+          </div>
+
+          <!-- Right Column: Event Timeline -->
+          <aside aria-label="Context Event Timeline" class="w-[288px] shrink-0 border-l border-light-outline-variant bg-light-surface-container-low overflow-y-auto p-gutter-md flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between border-b border-light-outline-variant pb-gutter-sm">
+              <h2 class="font-title text-title-sm text-light-on-surface">Event Timeline</h2>
+              <span class="font-mono text-mono-xs text-light-on-surface-variant">Audit log</span>
+            </div>
+
+            <ol id="event-timeline-list" class="flex flex-col gap-gutter-sm">
+              <li class="p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-0.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-label text-label-sm text-light-primary">Index refreshed</span>
+                  <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">23:50:16</span>
+                </div>
+                <p class="font-body text-body-sm text-light-on-surface-variant">1,428 chunks verified (0 pending)</p>
+              </li>
+              <li class="p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-0.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-label text-label-sm text-light-on-surface">Document edited</span>
+                  <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">23:50:14</span>
+                </div>
+                <p class="font-body text-body-sm text-light-on-surface-variant">Spaced Repetition &amp; Consolidation.md (+14 words)</p>
+              </li>
+              <li class="p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-0.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-label text-label-sm text-light-on-surface">Memory updated</span>
+                  <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">23:48:02</span>
+                </div>
+                <p class="font-body text-body-sm text-light-on-surface-variant">Pinned fact: Target recall R = 0.90</p>
+              </li>
+              <li class="p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-0.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-label text-label-sm text-light-on-surface">Task updated</span>
+                  <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">23:42:19</span>
+                </div>
+                <p class="font-body text-body-sm text-light-on-surface-variant">TASK-104 moved to In Progress</p>
+              </li>
+              <li class="p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-0.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-label text-label-sm text-light-on-surface">Note created</span>
+                  <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">23:31:05</span>
+                </div>
+                <p class="font-body text-body-sm text-light-on-surface-variant">2026-12-21 Research Log.md</p>
+              </li>
+              <li class="p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-0.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-label text-label-sm text-light-on-surface">Project changed</span>
+                  <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">23:15:40</span>
+                </div>
+                <p class="font-body text-body-sm text-light-on-surface-variant">Switched workspace to Cognitive Systems Lab</p>
+              </li>
+            </ol>
+          </aside>
+
+        </div>
+      </main>
+    </div>
+
+    <!-- 5. Global Status Bar (Shell Parity) -->
+    <footer class="h-7 shrink-0 bg-light-surface-container border-t border-light-outline-variant px-gutter-md flex items-center justify-between gap-gutter-md overflow-x-auto">
+      <div class="flex items-center gap-gutter-md shrink-0">
+        <span class="inline-flex items-center gap-1.5 font-mono text-mono-xs text-light-on-surface">
+          <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+          <span>Qwen-2.5-14B (Q4_K_M)</span>
+        </span>
+        <span class="text-light-outline-variant" aria-hidden="true">|</span>
+        <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">Runtime: Ready · 6.4 GB VRAM</span>
+        <span class="text-light-outline-variant" aria-hidden="true">|</span>
+        <span id="status-sync" class="font-mono text-mono-xs text-light-primary tabular-nums">Context: Synced (12 ms)</span>
+      </div>
+
+      <div class="flex items-center gap-gutter-md shrink-0">
+        <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">Index: 1,428 chunks</span>
+        <span class="text-light-outline-variant" aria-hidden="true">|</span>
+        <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">Storage: 412 MB local</span>
+        <span class="text-light-outline-variant" aria-hidden="true">|</span>
+        <span class="inline-flex items-center gap-1 font-mono text-mono-xs text-on-success-container bg-success-container px-1.5 py-0.5 rounded-xs">
+          <span class="material-symbols-outlined text-[12px]" aria-hidden="true">cloud_off</span>
+          <span>Offline</span>
+        </span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Original Source Provenance Modal -->
+  <dialog
+    id="modal-source-preview"
+    data-component-id="modal-standard"
+    data-component-type="modal"
+    data-component-variant="standard"
+    aria-labelledby="source-preview-title"
+    class="p-0 rounded-lg bg-light-surface-container-lowest border border-light-outline-variant shadow-lg w-full max-w-xl text-light-on-surface backdrop:bg-light-scrim/30"
+  >
+    <header class="flex items-start justify-between px-gutter-xl py-gutter-lg border-b border-light-outline-variant">
+      <div>
+        <h2 id="source-preview-title" class="font-headline text-headline-sm text-light-on-surface">Source Provenance</h2>
+        <p id="source-preview-meta" class="font-mono text-mono-xs text-light-on-surface-variant mt-0.5"></p>
+      </div>
+      <button id="btn-close-source" type="button" aria-label="Close source preview" class="inline-flex items-center justify-center w-7 h-7 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+      </button>
+    </header>
+    <div class="px-gutter-xl py-gutter-lg">
+      <pre id="source-preview-body" class="p-gutter-md rounded-md bg-light-surface-container-low border border-light-outline-variant font-mono text-mono-sm text-light-on-surface whitespace-pre-wrap overflow-x-auto"></pre>
+    </div>
+    <footer class="flex items-center justify-end px-gutter-xl py-gutter-md border-t border-light-outline-variant bg-light-surface-container-low">
+      <button id="btn-done-source" type="button" class="px-gutter-md py-gutter-xs rounded-sm bg-light-primary text-light-on-primary font-label text-label-md hover:opacity-90">Close</button>
+    </footer>
+  </dialog>
+
+  <script>
+    const SOURCE_SNIPPETS = {
+      'doc-spaced': {
+        meta: 'Neuroscience & Memory/Spaced Repetition & Consolidation.md · SHA256: 9f41c8a2 · 1,680 tok',
+        body: '# Spaced Repetition & Synaptic Consolidation\n\nLong-term memory retention depends on two coupled biological processes: rapid synaptic consolidation in the hippocampus (minutes to hours) and slower systems consolidation across neocortical networks (days to weeks).'
+      },
+      'sel-text': {
+        meta: 'Active Editor Selection · Lines 24–27 · 48 tok',
+        body: 'Forgetting curve follows a power-law decay: R(t, S) = (1 + (19 / 81) * (t / S)) ** -0.5'
+      },
+      'doc-hippo': {
+        meta: 'Neuroscience & Memory/Hippocampal Replay Mechanisms.md · Chunk #08 · 0.94 sim · 420 tok',
+        body: 'During NREM slow-wave sleep, CA3-CA1 ensembles fire in compressed temporal sequences (150–250 Hz ripples), reactivating waking experience at 10–20x speed to drive neocortical plasticity.'
+      },
+      'doc-fsrs': {
+        meta: 'Neuroscience & Memory/FSRS-4.5 Scheduling Algorithm.md · Chunk #14 · 0.89 sim · 620 tok',
+        body: 'S_next = S * (1 + exp(w8) * (11 - D) * (S ** -w9) * (exp((1 - R) * w10) - 1))\nTarget recall probability is anchored at R = 0.90.'
+      },
+      'task-104': {
+        meta: 'Tasks/TASK-104 · Status: In Progress · Due Dec 24 · 195 tok',
+        body: 'TASK-104: Benchmark FSRS stability decay on 30-day dataset\nOwner: Local Workspace · Linked: Spaced Repetition & Consolidation.md'
+      },
+      'proj-rag': {
+        meta: 'Projects/Local RAG Context Engine v2.md · 240 tok',
+        body: 'Constraint: All retrieval and embeddings must execute 100% locally with zero outbound network telemetry. Max context ceiling: 8,192 tokens.'
+      },
+      'chat-41': {
+        meta: 'History/Thread #41 · Yesterday · 185 tok',
+        body: 'Summary: Compared SM-2 fixed ease factor against FSRS multiplicative stability updates; confirmed 18–24% fewer reviews at R = 0.90.'
+      }
+    };
+
+    let convoTokens = 410;
+    const MAX_TOKENS = 8192;
+
+    function recalcTokens() {
+      let active = 0, memory = 0, retrieved = 0;
+      let enabledCount = 0;
+      const allRows = document.querySelectorAll('.source-row');
+      allRows.forEach(row => {
+        const toggle = row.querySelector('.source-toggle');
+        const excluded = row.dataset.excluded === 'true';
+        const on = toggle && toggle.checked && !excluded;
+        if (on) {
+          enabledCount++;
+          const tok = Number(row.dataset.tokens || 0);
+          if (row.dataset.category === 'active') active += tok;
+          else if (row.dataset.category === 'memory') memory += tok;
+          else if (row.dataset.category === 'retrieved') retrieved += tok;
+        }
+        row.classList.toggle('opacity-50', !on);
+      });
+
+      const total = active + memory + retrieved + convoTokens;
+      const pct = ((total / MAX_TOKENS) * 100).toFixed(1);
+      document.getElementById('tok-active').textContent = active.toLocaleString();
+      document.getElementById('tok-memory').textContent = memory.toLocaleString();
+      document.getElementById('tok-retrieved').textContent = retrieved.toLocaleString();
+      document.getElementById('tok-convo').textContent = convoTokens.toLocaleString();
+      document.getElementById('total-utilization').textContent = `${total.toLocaleString()} / ${MAX_TOKENS.toLocaleString()} tokens (${pct}%)`;
+      document.getElementById('health-sources-count').textContent = `${enabledCount} active / ${allRows.length} total`;
+
+      document.getElementById('bar-active').style.width = `${(active / MAX_TOKENS) * 100}%`;
+      document.getElementById('bar-memory').style.width = `${(memory / MAX_TOKENS) * 100}%`;
+      document.getElementById('bar-retrieved').style.width = `${(retrieved / MAX_TOKENS) * 100}%`;
+      document.getElementById('bar-convo').style.width = `${(convoTokens / MAX_TOKENS) * 100}%`;
+    }
+
+    function logEvent(title, detail) {
+      const list = document.getElementById('event-timeline-list');
+      const now = new Date().toTimeString().slice(0, 8);
+      const li = document.createElement('li');
+      li.className = 'p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-0.5';
+      li.innerHTML = `<div class="flex items-center justify-between"><span class="font-label text-label-sm text-light-primary">${title}</span><span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">${now}</span></div><p class="font-body text-body-sm text-light-on-surface-variant">${detail}</p>`;
+      list.prepend(li);
+    }
+
+    // Toggle rail
+    const rail = document.getElementById('global-rail');
+    document.getElementById('btn-toggle-rail').addEventListener('click', () => {
+      const isCollapsed = rail.classList.contains('w-[48px]');
+      rail.classList.toggle('w-[48px]', !isCollapsed);
+      rail.classList.toggle('w-[172px]', isCollapsed);
+      document.querySelectorAll('.rail-label').forEach(el => { el.hidden = !isCollapsed; });
+    });
+
+    // Source enable/disable toggles
+    document.querySelectorAll('.source-toggle').forEach(chk => {
+      chk.addEventListener('change', recalcTokens);
+    });
+
+    // Exclude document buttons
+    document.querySelectorAll('.btn-exclude').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const row = btn.closest('.source-row');
+        const isExcluded = row.dataset.excluded === 'true';
+        row.dataset.excluded = String(!isExcluded);
+        btn.textContent = isExcluded ? 'Exclude' : 'Restore';
+        logEvent(isExcluded ? 'Source restored' : 'Document excluded', row.querySelector('.font-medium')?.textContent || 'Context source');
+        recalcTokens();
+      });
+    });
+
+    // Pin memory buttons
+    document.querySelectorAll('.btn-pin').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const pinned = btn.getAttribute('aria-pressed') === 'true';
+        btn.setAttribute('aria-pressed', String(!pinned));
+        btn.textContent = pinned ? 'Pin' : 'Pinned';
+        btn.classList.toggle('bg-light-primary-container', !pinned);
+        btn.classList.toggle('text-light-on-primary-container', !pinned);
+        btn.classList.toggle('border', pinned);
+        btn.classList.toggle('border-light-outline-variant', pinned);
+        btn.classList.toggle('text-light-on-surface-variant', pinned);
+        logEvent('Memory updated', pinned ? 'Unpinned persistent memory item' : 'Pinned persistent memory item');
+      });
+    });
+
+    // Correct outdated memory inline
+    document.querySelectorAll('.btn-correct').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const row = btn.closest('tr');
+        const cell = row.querySelector('.memory-text');
+        if (btn.textContent === 'Correct') {
+          const current = cell.textContent;
+          cell.innerHTML = `<input type="text" value="${current.replace(/"/g, '&quot;')}" class="w-full px-gutter-xs py-0.5 rounded-xs border border-light-primary bg-light-surface-container-lowest font-body text-body-sm text-light-on-surface">`;
+          btn.textContent = 'Save';
+        } else {
+          const val = cell.querySelector('input').value.trim();
+          cell.textContent = val;
+          btn.textContent = 'Correct';
+          logEvent('Memory corrected', val.slice(0, 60));
+        }
+      });
+    });
+
+    // Clear conversation context & Re-sync index
+    document.getElementById('btn-clear-convo').addEventListener('click', () => {
+      convoTokens = 0;
+      recalcTokens();
+      logEvent('Conversation cleared', 'Reset local conversation buffer to 0 tokens');
+    });
+    document.getElementById('btn-resync-index').addEventListener('click', () => {
+      const now = new Date().toTimeString().slice(0, 8);
+      document.getElementById('last-sync-badge').textContent = `Last sync: ${now} (9 ms)`;
+      document.getElementById('health-last-update').textContent = 'Just now';
+      logEvent('Index refreshed', '1,428 chunks verified (0 pending)');
+    });
+
+    // Layer Tabs
+    document.querySelectorAll('.layer-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.layer-tab').forEach(t => {
+          t.setAttribute('aria-selected', 'false');
+          t.classList.remove('bg-light-primary-container', 'text-light-on-primary-container');
+          t.classList.add('text-light-on-surface-variant');
+        });
+        tab.setAttribute('aria-selected', 'true');
+        tab.classList.add('bg-light-primary-container', 'text-light-on-primary-container');
+        tab.classList.remove('text-light-on-surface-variant');
+
+        const layer = tab.dataset.layerTab;
+        document.querySelectorAll('[data-layer-section]').forEach(sec => {
+          sec.hidden = layer !== 'all' && sec.dataset.layerSection !== layer;
+        });
+      });
+    });
+
+    // Filter sources
+    document.getElementById('inspector-filter').addEventListener('input', (e) => {
+      const q = e.target.value.toLowerCase();
+      document.querySelectorAll('.source-row').forEach(row => {
+        row.hidden = q && !row.textContent.toLowerCase().includes(q);
+      });
+    });
+
+    // Inspect Original Source Modal
+    const sourceModal = document.getElementById('modal-source-preview');
+    document.querySelectorAll('.btn-inspect').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const data = SOURCE_SNIPPETS[btn.dataset.inspectId];
+        if (!data) return;
+        document.getElementById('source-preview-meta').textContent = data.meta;
+        document.getElementById('source-preview-body').textContent = data.body;
+        sourceModal.showModal();
+      });
+    });
+    document.getElementById('btn-close-source').addEventListener('click', () => sourceModal.close());
+    document.getElementById('btn-done-source').addEventListener('click', () => sourceModal.close());
+
+    recalcTokens();
+  </script>
+</body>
+</html>

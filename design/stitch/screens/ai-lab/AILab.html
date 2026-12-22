@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lattice — AI Lab &amp; Model Manager</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col bg-light-surface text-light-on-surface">
+    <header class="h-10 shrink-0 bg-light-surface-container border-b border-light-outline-variant px-gutter-md flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm">
+        <button id="btn-toggle-rail" type="button" aria-label="Toggle navigation rail" class="inline-flex items-center justify-center w-7 h-7 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_right</span></button>
+        <div class="flex items-center gap-gutter-xs"><span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">hub</span><span class="font-title text-title-sm text-light-on-surface">Lattice</span></div>
+        <span class="text-light-outline-variant" aria-hidden="true">/</span>
+        <span class="font-label text-label-md text-light-on-surface">AI Lab &amp; Model Manager</span>
+      </div>
+      <span class="px-gutter-sm py-0.5 rounded-xs bg-success-container text-on-success-container font-mono text-mono-xs">Ollama · Connected (localhost:11434)</span>
+    </header>
+
+    <div class="flex-1 flex min-h-0 overflow-hidden">
+      <nav id="global-rail" aria-label="Global navigation" class="w-[48px] shrink-0 bg-light-surface-container border-r border-light-outline-variant flex flex-col justify-between py-gutter-sm px-gutter-xs">
+        <ul class="flex flex-col gap-gutter-2xs" role="list">
+          <li><button type="button" title="Home" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">home</span><span hidden class="rail-label font-label text-label-md truncate">Home</span></button></li>
+          <li><button type="button" title="Workspace" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">folder_open</span><span hidden class="rail-label font-label text-label-md truncate">Workspace</span></button></li>
+          <li><button type="button" title="Projects" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">workspaces</span><span hidden class="rail-label font-label text-label-md truncate">Projects</span></button></li>
+          <li><button type="button" title="Tasks" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">check_box</span><span hidden class="rail-label font-label text-label-md truncate">Tasks</span></button></li>
+          <li><button type="button" title="Calendar" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">calendar_today</span><span hidden class="rail-label font-label text-label-md truncate">Calendar</span></button></li>
+          <li><button type="button" title="Knowledge Graph" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">scatter_plot</span><span hidden class="rail-label font-label text-label-md truncate">Knowledge Graph</span></button></li>
+          <li><button type="button" title="Whiteboard" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">draw</span><span hidden class="rail-label font-label text-label-md truncate">Whiteboard</span></button></li>
+          <li><button type="button" title="Audio" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">mic</span><span hidden class="rail-label font-label text-label-md truncate">Audio</span></button></li>
+          <li><button type="button" title="AI Lab" aria-current="page" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs bg-light-primary-container text-light-on-primary-container"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">science</span><span hidden class="rail-label font-label text-label-md truncate">AI Lab</span></button></li>
+        </ul>
+        <div class="pt-gutter-sm border-t border-light-outline-variant">
+          <button type="button" title="Settings" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">settings</span><span hidden class="rail-label font-label text-label-md truncate">Settings</span></button>
+        </div>
+      </nav>
+
+      <main class="flex-1 min-w-0 overflow-y-auto px-gutter-xl py-gutter-lg flex flex-col gap-gutter-xl bg-light-surface">
+        <!-- Local Runtimes: Ollama & LM Studio -->
+        <section aria-label="Local inference runtimes">
+          <h1 class="font-headline text-headline-sm text-light-on-surface mb-gutter-sm">Local Runtimes &amp; Providers</h1>
+          <div class="grid grid-cols-2 gap-gutter-md">
+            <div class="p-gutter-md rounded-md bg-light-surface-container-lowest border border-light-primary flex items-center justify-between">
+              <div>
+                <p class="font-title text-title-sm text-light-on-surface">Ollama Runtime</p>
+                <p class="font-mono text-mono-xs text-light-on-surface-variant">http://127.0.0.1:11434 · Metal GPU</p>
+              </div>
+              <span class="px-gutter-sm py-0.5 rounded-xs bg-success-container text-on-success-container font-label text-label-sm">Connected</span>
+            </div>
+            <div class="p-gutter-md rounded-md bg-light-surface-container-lowest border border-light-outline-variant flex items-center justify-between">
+              <div>
+                <p class="font-title text-title-sm text-light-on-surface">LM Studio Server</p>
+                <p class="font-mono text-mono-xs text-light-on-surface-variant">http://127.0.0.1:1234 · GGUF</p>
+              </div>
+              <button type="button" class="px-gutter-sm py-0.5 rounded-xs border border-light-outline-variant font-label text-label-sm text-light-on-surface hover:border-light-primary">Connect</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Installed Local Models Table -->
+        <section aria-label="Installed local models">
+          <h2 class="font-headline text-headline-sm text-light-on-surface mb-gutter-sm">Installed Open-Source Models</h2>
+          <div class="border border-light-outline-variant rounded-md bg-light-surface-container-lowest overflow-hidden">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-light-surface-container-low border-b border-light-outline-variant">
+                  <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Model</th>
+                  <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Quantization</th>
+                  <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant text-right">VRAM</th>
+                  <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-light-outline-variant font-body text-body-sm">
+                <tr>
+                  <td class="px-gutter-md py-gutter-sm font-medium text-light-on-surface">Qwen-2.5-14B-Instruct</td>
+                  <td class="px-gutter-md py-gutter-sm font-mono text-mono-xs">Q4_K_M</td>
+                  <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs tabular-nums">6.4 GB</td>
+                  <td class="px-gutter-md py-gutter-sm text-right"><span class="px-gutter-sm py-0.5 rounded-xs bg-light-primary-container text-light-on-primary-container font-label text-label-sm">Active</span></td>
+                </tr>
+                <tr>
+                  <td class="px-gutter-md py-gutter-sm font-medium text-light-on-surface">Llama-3.2-8B-Instruct</td>
+                  <td class="px-gutter-md py-gutter-sm font-mono text-mono-xs">Q5_K_M</td>
+                  <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs tabular-nums">4.8 GB</td>
+                  <td class="px-gutter-md py-gutter-sm text-right"><button type="button" class="px-gutter-sm py-0.5 rounded-xs border border-light-outline-variant font-label text-label-sm hover:border-light-primary">Load</button></td>
+                </tr>
+                <tr>
+                  <td class="px-gutter-md py-gutter-sm font-medium text-light-on-surface">nomic-embed-text-v1.5 (Embeddings)</td>
+                  <td class="px-gutter-md py-gutter-sm font-mono text-mono-xs">FP16</td>
+                  <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs tabular-nums">0.3 GB</td>
+                  <td class="px-gutter-md py-gutter-sm text-right"><span class="px-gutter-sm py-0.5 rounded-xs bg-success-container text-on-success-container font-label text-label-sm">Indexing</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <!-- Right: Embeddings & Inference Settings -->
+      <aside aria-label="Inference settings" class="w-[300px] shrink-0 bg-light-surface-container-low border-l border-light-outline-variant p-gutter-md flex flex-col gap-gutter-lg">
+        <h2 class="font-title text-title-sm text-light-on-surface border-b border-light-outline-variant pb-gutter-sm">Inference &amp; Embeddings</h2>
+        <div class="flex flex-col gap-gutter-sm">
+          <label class="flex flex-col gap-1">
+            <span class="font-label text-label-sm text-light-on-surface">Context Window (num_ctx)</span>
+            <select class="rounded-xs border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-xs">
+              <option selected>8,192 tokens</option>
+              <option>16,384 tokens</option>
+              <option>32,768 tokens</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="font-label text-label-sm text-light-on-surface">Temperature (0.20)</span>
+            <input type="range" min="0" max="100" value="20" class="accent-light-primary">
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="font-label text-label-sm text-light-on-surface">Chunk Size / Overlap</span>
+            <input type="text" value="512 tok / 64 tok" class="rounded-xs border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-xs">
+          </label>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="h-7 shrink-0 bg-light-surface-container border-t border-light-outline-variant px-gutter-md flex items-center justify-between">
+      <span class="font-mono text-mono-xs text-light-on-surface">Ollama v0.5.4 · 100% Local Execution</span>
+      <span class="inline-flex items-center gap-1 font-mono text-mono-xs text-on-success-container bg-success-container px-1.5 py-0.5 rounded-xs"><span class="material-symbols-outlined text-[12px]" aria-hidden="true">cloud_off</span><span>Offline</span></span>
+    </footer>
+  </div>
+  <script>
+    const rail = document.getElementById('global-rail');
+    document.getElementById('btn-toggle-rail').addEventListener('click', () => {
+      const c = rail.classList.contains('w-[48px]');
+      rail.classList.toggle('w-[48px]', !c);
+      rail.classList.toggle('w-[172px]', c);
+      document.querySelectorAll('.rail-label').forEach(el => { el.hidden = !c; });
+    });
+  </script>
+</body>
+</html>

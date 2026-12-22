@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lattice — Flashcards &amp; FSRS Review</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased selection:bg-light-primary-container selection:text-light-on-primary-container">
+  <div class="min-h-screen flex flex-col bg-light-surface text-light-on-surface">
+    <!-- Top Window Bar -->
+    <header class="h-10 shrink-0 bg-light-surface-container border-b border-light-outline-variant px-gutter-md flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <button id="btn-toggle-rail" type="button" aria-label="Toggle navigation rail" class="inline-flex items-center justify-center w-7 h-7 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_right</span>
+        </button>
+        <div class="flex items-center gap-gutter-xs shrink-0">
+          <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">hub</span>
+          <span class="font-title text-title-sm text-light-on-surface">Lattice</span>
+        </div>
+        <span class="text-light-outline-variant" aria-hidden="true">/</span>
+        <span class="font-label text-label-md text-light-on-surface truncate">Flashcards &amp; FSRS-4.5 Review</span>
+      </div>
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">Target R = 0.90</span>
+        <span class="px-gutter-sm py-0.5 rounded-xs bg-warning-container text-on-warning-container font-mono text-mono-xs tabular-nums" id="due-counter">18 due</span>
+      </div>
+    </header>
+
+    <div class="flex-1 flex min-h-0 overflow-hidden">
+      <!-- Global Navigation Rail -->
+      <nav id="global-rail" aria-label="Global navigation" class="w-[48px] shrink-0 bg-light-surface-container border-r border-light-outline-variant flex flex-col justify-between py-gutter-sm px-gutter-xs">
+        <ul class="flex flex-col gap-gutter-2xs" role="list">
+          <li><button type="button" title="Home" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">home</span><span hidden class="rail-label font-label text-label-md truncate">Home</span></button></li>
+          <li><button type="button" title="Workspace" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">folder_open</span><span hidden class="rail-label font-label text-label-md truncate">Workspace</span></button></li>
+          <li><button type="button" title="Projects" aria-current="page" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs bg-light-primary-container text-light-on-primary-container"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">workspaces</span><span hidden class="rail-label font-label text-label-md truncate">Projects</span></button></li>
+          <li><button type="button" title="Tasks" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">check_box</span><span hidden class="rail-label font-label text-label-md truncate">Tasks</span></button></li>
+          <li><button type="button" title="Calendar" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">calendar_today</span><span hidden class="rail-label font-label text-label-md truncate">Calendar</span></button></li>
+          <li><button type="button" title="Knowledge Graph" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">scatter_plot</span><span hidden class="rail-label font-label text-label-md truncate">Knowledge Graph</span></button></li>
+          <li><button type="button" title="Whiteboard" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">draw</span><span hidden class="rail-label font-label text-label-md truncate">Whiteboard</span></button></li>
+          <li><button type="button" title="Audio" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">mic</span><span hidden class="rail-label font-label text-label-md truncate">Audio</span></button></li>
+          <li><button type="button" title="AI Lab" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">science</span><span hidden class="rail-label font-label text-label-md truncate">AI Lab</span></button></li>
+        </ul>
+        <div class="pt-gutter-sm border-t border-light-outline-variant">
+          <button type="button" title="Settings" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">settings</span><span hidden class="rail-label font-label text-label-md truncate">Settings</span></button>
+        </div>
+      </nav>
+
+      <!-- Left Deck List -->
+      <aside aria-label="Decks" class="w-[244px] shrink-0 bg-light-surface-container-low border-r border-light-outline-variant p-gutter-sm flex flex-col gap-gutter-md overflow-y-auto">
+        <div>
+          <span class="font-label text-label-sm text-light-on-surface-variant px-gutter-xs block mb-gutter-xs">Active Decks (3)</span>
+          <ul class="flex flex-col gap-gutter-2xs" role="list">
+            <li>
+              <button type="button" class="w-full flex items-center justify-between px-gutter-sm py-1.5 rounded-xs bg-light-primary-container text-light-on-primary-container text-left">
+                <span class="font-label text-label-md truncate">CA3–CA1 Sharp-Wave Ripples</span>
+                <span class="font-mono text-mono-xs tabular-nums">18</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="w-full flex items-center justify-between px-gutter-sm py-1.5 rounded-xs text-light-on-surface hover:bg-light-surface-container text-left">
+                <span class="font-label text-label-md truncate">FSRS-4.5 Equations</span>
+                <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">6</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="w-full flex items-center justify-between px-gutter-sm py-1.5 rounded-xs text-light-on-surface hover:bg-light-surface-container text-left">
+                <span class="font-label text-label-md truncate">KV-Cache Quantization</span>
+                <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">0</span>
+              </button>
+            </li>
+          </ul>
+        </div>
+
+        <div class="pt-gutter-sm border-t border-light-outline-variant flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm text-light-on-surface-variant px-gutter-xs">Card FSRS Parameters</span>
+          <div class="p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-1 font-mono text-mono-xs tabular-nums">
+            <div class="flex justify-between"><span class="text-light-on-surface-variant">Stability (S)</span><span class="text-light-on-surface">4.28 d</span></div>
+            <div class="flex justify-between"><span class="text-light-on-surface-variant">Difficulty (D)</span><span class="text-light-on-surface">5.14 / 10</span></div>
+            <div class="flex justify-between"><span class="text-light-on-surface-variant">Retrievability</span><span class="text-light-primary">89.6%</span></div>
+            <div class="flex justify-between"><span class="text-light-on-surface-variant">Reps / Lapses</span><span class="text-light-on-surface">4 / 0</span></div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center Active Recall Stage -->
+      <main class="flex-1 min-w-0 bg-light-surface p-gutter-lg flex flex-col items-center justify-center overflow-y-auto">
+        <div class="w-full max-w-2xl flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">Card 1 of 18 · Cognitive Systems Lab</span>
+            <span class="font-mono text-mono-xs text-light-primary">Source: [[Spaced Repetition &amp; Consolidation.md]]</span>
+          </div>
+
+          <!-- Flashcard Surface -->
+          <div class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant shadow-sm p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-sm text-light-primary">Prompt</span>
+              <span class="font-mono text-mono-xs text-light-on-surface-variant">Ch. 4 · p. 114</span>
+            </div>
+            <h1 id="card-front" class="font-headline text-headline-md text-light-on-surface text-balance">
+              What is the frequency range and compression factor of hippocampal sharp-wave ripples during NREM slow-wave sleep?
+            </h1>
+
+            <div id="card-back" class="pt-gutter-md border-t border-light-outline-variant flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm text-success">Answer</span>
+              <p class="font-body text-body-lg text-light-on-surface text-pretty">
+                <strong>150–250 Hz</strong> sharp-wave ripples reactivate CA3–CA1 episodic ensembles at <strong>10–20x time compression</strong>, gradually stabilizing distributed neocortical connections.
+              </p>
+              <p class="font-body text-body-sm text-light-on-surface-variant text-pretty">
+                Linked lecture: Lecture 12 (04:18) · First sleep cycle raises initial FSRS stability S₀.
+              </p>
+            </div>
+          </div>
+
+          <!-- Controls -->
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <button id="btn-toggle-answer" type="button" class="px-gutter-md py-2 rounded-xs bg-light-surface-container border border-light-outline-variant font-label text-label-md text-light-on-surface hover:bg-light-surface-container-high">Hide Answer (Space)</button>
+            <div class="flex items-center gap-gutter-xs">
+              <button type="button" data-rate="again" class="rate-btn px-gutter-md py-2 rounded-xs bg-light-surface-container-low border border-light-outline-variant font-label text-label-sm text-light-error hover:bg-light-surface-container tabular-nums">Again · 10m</button>
+              <button type="button" data-rate="hard" class="rate-btn px-gutter-md py-2 rounded-xs bg-light-surface-container-low border border-light-outline-variant font-label text-label-sm text-on-warning-container hover:bg-light-surface-container tabular-nums">Hard · 12h</button>
+              <button type="button" data-rate="good" class="rate-btn px-gutter-md py-2 rounded-xs bg-light-primary text-light-on-primary font-label text-label-sm hover:opacity-90 tabular-nums">Good · 4d</button>
+              <button type="button" data-rate="easy" class="rate-btn px-gutter-md py-2 rounded-xs bg-light-surface-container-low border border-light-outline-variant font-label text-label-sm text-success hover:bg-light-surface-container tabular-nums">Easy · 11d</button>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Right AI Hint & Source Provenance -->
+      <aside aria-label="AI study assistant" class="w-[296px] shrink-0 bg-light-surface-container-low border-l border-light-outline-variant p-gutter-md flex flex-col gap-gutter-md overflow-y-auto">
+        <div class="flex items-center justify-between pb-gutter-sm border-b border-light-outline-variant">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">neurology</span>
+            <h2 class="font-title text-title-sm text-light-on-surface">AI Recall Coach</h2>
+          </div>
+          <span class="font-mono text-mono-xs text-light-primary">Offline</span>
+        </div>
+        <div class="p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm text-light-on-surface-variant">Mnemonic Connection</span>
+          <p class="font-body text-body-sm text-light-on-surface text-pretty">Think of CA3–CA1 as a fast 150–250 Hz tape replay running 10–20x faster overnight to train slow neocortical weights.</p>
+        </div>
+        <div class="p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm text-light-on-surface-variant">Card Provenance</span>
+          <span class="font-mono text-mono-xs text-light-on-surface">Textbook Ch. 4 · p. 114</span>
+          <span class="font-mono text-mono-xs text-light-on-surface">Lecture 12 · 04:18</span>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Global Status Bar -->
+    <footer class="h-7 shrink-0 bg-light-surface-container border-t border-light-outline-variant px-gutter-md flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md">
+        <span class="inline-flex items-center gap-1.5 font-mono text-mono-xs text-light-on-surface"><span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span><span>Qwen-2.5-14B (Q4_K_M)</span></span>
+        <span class="text-light-outline-variant" aria-hidden="true">|</span>
+        <span class="font-mono text-mono-xs text-light-primary tabular-nums">Context: Synced (12 ms)</span>
+      </div>
+      <div class="flex items-center gap-gutter-md">
+        <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">Index: 1,428 chunks</span>
+        <span class="inline-flex items-center gap-1 font-mono text-mono-xs text-on-success-container bg-success-container px-1.5 py-0.5 rounded-xs"><span class="material-symbols-outlined text-[12px]" aria-hidden="true">cloud_off</span><span>Offline</span></span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const rail = document.getElementById('global-rail');
+    document.getElementById('btn-toggle-rail').addEventListener('click', () => {
+      const c = rail.classList.contains('w-[48px]');
+      rail.classList.toggle('w-[48px]', !c);
+      rail.classList.toggle('w-[172px]', c);
+      document.querySelectorAll('.rail-label').forEach(el => { el.hidden = !c; });
+    });
+
+    const cardBack = document.getElementById('card-back');
+    const toggleBtn = document.getElementById('btn-toggle-answer');
+    toggleBtn.addEventListener('click', () => {
+      const isHidden = cardBack.hidden;
+      cardBack.hidden = !isHidden;
+      toggleBtn.textContent = isHidden ? 'Hide Answer (Space)' : 'Show Answer (Space)';
+    });
+
+    let due = 18;
+    const dueCounter = document.getElementById('due-counter');
+    document.querySelectorAll('.rate-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (due > 0) due -= 1;
+        dueCounter.textContent = due + ' due';
+      });
+    });
+  </script>
+</body>
+</html>

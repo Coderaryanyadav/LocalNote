@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lattice — Projects &amp; Knowledge Management</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col bg-light-surface text-light-on-surface">
+    <!-- Top Window Bar -->
+    <header class="h-10 shrink-0 bg-light-surface-container border-b border-light-outline-variant px-gutter-md flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <button id="btn-toggle-rail" type="button" aria-label="Toggle navigation rail" class="inline-flex items-center justify-center w-7 h-7 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_right</span>
+        </button>
+        <div class="flex items-center gap-gutter-xs shrink-0">
+          <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">hub</span>
+          <span class="font-title text-title-sm text-light-on-surface">Lattice</span>
+        </div>
+        <span class="text-light-outline-variant" aria-hidden="true">/</span>
+        <span class="font-label text-label-md text-light-on-surface truncate">Projects &amp; Knowledge Management</span>
+      </div>
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <button id="btn-new-project" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-1 rounded-xs bg-light-primary text-light-on-primary font-label text-label-sm hover:opacity-90">
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">add</span>
+          <span>New project</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="flex-1 flex min-h-0 overflow-hidden">
+      <!-- Global Navigation Rail -->
+      <nav id="global-rail" aria-label="Global navigation" class="w-[48px] shrink-0 bg-light-surface-container border-r border-light-outline-variant flex flex-col justify-between py-gutter-sm px-gutter-xs">
+        <ul class="flex flex-col gap-gutter-2xs" role="list">
+          <li><button type="button" title="Home" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">home</span><span hidden class="rail-label font-label text-label-md truncate">Home</span></button></li>
+          <li><button type="button" title="Workspace" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">folder_open</span><span hidden class="rail-label font-label text-label-md truncate">Workspace</span></button></li>
+          <li><button type="button" title="Projects" aria-current="page" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs bg-light-primary-container text-light-on-primary-container"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">workspaces</span><span hidden class="rail-label font-label text-label-md truncate">Projects</span></button></li>
+          <li><button type="button" title="Tasks" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">check_box</span><span hidden class="rail-label font-label text-label-md truncate">Tasks</span></button></li>
+          <li><button type="button" title="Calendar" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">calendar_today</span><span hidden class="rail-label font-label text-label-md truncate">Calendar</span></button></li>
+          <li><button type="button" title="Knowledge Graph" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">scatter_plot</span><span hidden class="rail-label font-label text-label-md truncate">Knowledge Graph</span></button></li>
+          <li><button type="button" title="Whiteboard" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">draw</span><span hidden class="rail-label font-label text-label-md truncate">Whiteboard</span></button></li>
+          <li><button type="button" title="Audio" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">mic</span><span hidden class="rail-label font-label text-label-md truncate">Audio</span></button></li>
+          <li><button type="button" title="AI Lab" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">science</span><span hidden class="rail-label font-label text-label-md truncate">AI Lab</span></button></li>
+        </ul>
+        <div class="pt-gutter-sm border-t border-light-outline-variant">
+          <button type="button" title="Settings" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">settings</span><span hidden class="rail-label font-label text-label-md truncate">Settings</span></button>
+        </div>
+      </nav>
+
+      <!-- Left Project & Folder Directory -->
+      <aside aria-label="Projects list" class="w-[244px] shrink-0 bg-light-surface-container-low border-r border-light-outline-variant flex flex-col min-h-0 p-gutter-sm gap-gutter-md overflow-y-auto">
+        <div>
+          <span class="font-label text-label-sm text-light-on-surface-variant px-gutter-xs block mb-gutter-xs">Active Projects (3)</span>
+          <ul id="project-list" class="flex flex-col gap-gutter-2xs" role="list">
+            <li>
+              <button type="button" data-proj="cog-lab" class="proj-btn w-full flex items-center justify-between px-gutter-sm py-1.5 rounded-xs bg-light-primary-container text-light-on-primary-container text-left">
+                <span class="font-label text-label-md truncate">Cognitive Systems Lab</span>
+                <span class="font-mono text-mono-xs tabular-nums">14</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" data-proj="rag-v2" class="proj-btn w-full flex items-center justify-between px-gutter-sm py-1.5 rounded-xs text-light-on-surface hover:bg-light-surface-container text-left">
+                <span class="font-label text-label-md truncate">Local RAG Engine v2</span>
+                <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">9</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" data-proj="thesis" class="proj-btn w-full flex items-center justify-between px-gutter-sm py-1.5 rounded-xs text-light-on-surface hover:bg-light-surface-container text-left">
+                <span class="font-label text-label-md truncate">Memory Architecture Thesis</span>
+                <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">22</span>
+              </button>
+            </li>
+          </ul>
+        </div>
+
+        <div class="pt-gutter-sm border-t border-light-outline-variant">
+          <span class="font-label text-label-sm text-light-on-surface-variant px-gutter-xs block mb-gutter-xs">Project Folders</span>
+          <ul class="flex flex-col gap-gutter-2xs font-body text-body-sm" role="list">
+            <li class="flex items-center gap-gutter-xs px-gutter-xs py-1 text-light-on-surface"><span class="material-symbols-outlined text-[15px] text-light-on-surface-variant" aria-hidden="true">folder</span><span>Neuroscience &amp; Memory/</span></li>
+            <li class="flex items-center gap-gutter-xs px-gutter-xs py-1 text-light-on-surface"><span class="material-symbols-outlined text-[15px] text-light-on-surface-variant" aria-hidden="true">folder</span><span>Benchmarks &amp; Datasets/</span></li>
+            <li class="flex items-center gap-gutter-xs px-gutter-xs py-1 text-light-on-surface"><span class="material-symbols-outlined text-[15px] text-light-on-surface-variant" aria-hidden="true">folder</span><span>Literature Synthesis/</span></li>
+          </ul>
+        </div>
+      </aside>
+
+      <!-- Main Project Dashboard & Document Relationships -->
+      <main class="flex-1 min-w-0 overflow-y-auto px-gutter-xl py-gutter-lg flex flex-col gap-gutter-xl bg-light-surface">
+        <div class="flex items-start justify-between gap-gutter-md border-b border-light-outline-variant pb-gutter-md">
+          <div>
+            <div class="flex items-center gap-gutter-sm">
+              <h1 id="proj-title" class="font-headline text-headline-md text-light-on-surface">Cognitive Systems Lab</h1>
+              <span class="px-gutter-sm py-0.5 rounded-xs bg-success-container text-on-success-container font-label text-label-sm">Active · Indexed</span>
+            </div>
+            <p id="proj-desc" class="font-body text-body-md text-light-on-surface-variant mt-1">Synthesizing biological synaptic consolidation with FSRS-4.5 scheduling and local offline inference.</p>
+          </div>
+          <div class="flex items-center gap-gutter-md font-mono text-mono-xs text-light-on-surface-variant tabular-nums shrink-0">
+            <span>14 Documents</span>
+            <span>38 Backlinks</span>
+            <span>1,840 Context Tokens</span>
+          </div>
+        </div>
+
+        <!-- Document Relationships Matrix -->
+        <section aria-label="Document relationships">
+          <div class="flex items-center justify-between mb-gutter-sm">
+            <h2 class="font-headline text-headline-sm text-light-on-surface">Project Documents &amp; Relationships</h2>
+            <span class="font-body text-body-sm text-light-on-surface-variant">Click a document to inspect its incoming &amp; outgoing links</span>
+          </div>
+          <div class="border border-light-outline-variant rounded-md bg-light-surface-container-lowest overflow-hidden">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-light-surface-container-low border-b border-light-outline-variant">
+                  <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Document</th>
+                  <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Folder</th>
+                  <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant">Linked To</th>
+                  <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant text-right">Backlinks</th>
+                  <th class="px-gutter-md py-gutter-xs font-label text-label-sm text-light-on-surface-variant text-right">Updated</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-light-outline-variant font-body text-body-sm">
+                <tr class="hover:bg-light-surface-container-low">
+                  <td class="px-gutter-md py-gutter-sm font-medium text-light-on-surface">Spaced Repetition &amp; Consolidation.md</td>
+                  <td class="px-gutter-md py-gutter-sm font-mono text-mono-xs text-light-on-surface-variant">Neuroscience &amp; Memory</td>
+                  <td class="px-gutter-md py-gutter-sm text-light-primary">[[FSRS-4.5]], [[Hippocampal Replay]]</td>
+                  <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs tabular-nums">3</td>
+                  <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs text-light-on-surface-variant tabular-nums">12s ago</td>
+                </tr>
+                <tr class="hover:bg-light-surface-container-low">
+                  <td class="px-gutter-md py-gutter-sm font-medium text-light-on-surface">FSRS-4.5 Scheduling Algorithm.md</td>
+                  <td class="px-gutter-md py-gutter-sm font-mono text-mono-xs text-light-on-surface-variant">Benchmarks &amp; Datasets</td>
+                  <td class="px-gutter-md py-gutter-sm text-light-primary">[[Spaced Repetition]]</td>
+                  <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs tabular-nums">5</td>
+                  <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs text-light-on-surface-variant tabular-nums">2h ago</td>
+                </tr>
+                <tr class="hover:bg-light-surface-container-low">
+                  <td class="px-gutter-md py-gutter-sm font-medium text-light-on-surface">Hippocampal Replay Mechanisms.md</td>
+                  <td class="px-gutter-md py-gutter-sm font-mono text-mono-xs text-light-on-surface-variant">Neuroscience &amp; Memory</td>
+                  <td class="px-gutter-md py-gutter-sm text-light-primary">[[Spaced Repetition]], [[NREM Sleep]]</td>
+                  <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs tabular-nums">4</td>
+                  <td class="px-gutter-md py-gutter-sm text-right font-mono text-mono-xs text-light-on-surface-variant tabular-nums">1d ago</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <!-- Project-Specific AI Context Panel -->
+      <aside aria-label="Project AI context" class="w-[300px] shrink-0 bg-light-surface-container-low border-l border-light-outline-variant p-gutter-md flex flex-col gap-gutter-md overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-light-outline-variant pb-gutter-sm">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">neurology</span>
+            <h2 class="font-title text-title-sm text-light-on-surface">Project AI Context</h2>
+          </div>
+          <span class="font-mono text-mono-xs text-light-primary tabular-nums">1,840 tok</span>
+        </div>
+
+        <div class="p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm text-light-on-surface-variant">Project System Directive</span>
+          <p class="font-body text-body-sm text-light-on-surface">Anchor all FSRS-4.5 comparisons to R = 0.90 target retention and cite local Markdown sections.</p>
+        </div>
+
+        <div class="p-gutter-sm rounded-sm bg-light-surface-container-lowest border border-light-outline-variant flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm text-light-on-surface-variant">Pinned Project Facts</span>
+          <ul class="list-disc pl-4 font-body text-body-sm text-light-on-surface flex flex-col gap-1">
+            <li>14 local documents indexed (0.94 avg coherence)</li>
+            <li>3 active tasks linked from Tasks &amp; Calendar</li>
+            <li>Zero external network dependencies</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Global Status Bar -->
+    <footer class="h-7 shrink-0 bg-light-surface-container border-t border-light-outline-variant px-gutter-md flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md">
+        <span class="inline-flex items-center gap-1.5 font-mono text-mono-xs text-light-on-surface"><span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span><span>Qwen-2.5-14B (Q4_K_M)</span></span>
+        <span class="text-light-outline-variant" aria-hidden="true">|</span>
+        <span class="font-mono text-mono-xs text-light-primary tabular-nums">Context: Synced (12 ms)</span>
+      </div>
+      <div class="flex items-center gap-gutter-md">
+        <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">Index: 1,428 chunks</span>
+        <span class="inline-flex items-center gap-1 font-mono text-mono-xs text-on-success-container bg-success-container px-1.5 py-0.5 rounded-xs"><span class="material-symbols-outlined text-[12px]" aria-hidden="true">cloud_off</span><span>Offline</span></span>
+      </div>
+    </footer>
+  </div>
+  <script>
+    const rail = document.getElementById('global-rail');
+    document.getElementById('btn-toggle-rail').addEventListener('click', () => {
+      const c = rail.classList.contains('w-[48px]');
+      rail.classList.toggle('w-[48px]', !c);
+      rail.classList.toggle('w-[172px]', c);
+      document.querySelectorAll('.rail-label').forEach(el => { el.hidden = !c; });
+    });
+    const PROJS = {
+      'cog-lab': { title: 'Cognitive Systems Lab', desc: 'Synthesizing biological synaptic consolidation with FSRS-4.5 scheduling and local offline inference.' },
+      'rag-v2': { title: 'Local RAG Engine v2', desc: 'Hybrid BM25 + HNSW local vector retrieval pipeline with sub-15ms context synchronization.' },
+      'thesis': { title: 'Memory Architecture Thesis', desc: 'Long-form academic synthesis covering hippocampal replay, spaced repetition, and KV cache quantization.' }
+    };
+    document.querySelectorAll('.proj-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.proj-btn').forEach(b => {
+          b.classList.remove('bg-light-primary-container', 'text-light-on-primary-container');
+          b.classList.add('text-light-on-surface');
+        });
+        btn.classList.add('bg-light-primary-container', 'text-light-on-primary-container');
+        btn.classList.remove('text-light-on-surface');
+        const p = PROJS[btn.dataset.proj];
+        document.getElementById('proj-title').textContent = p.title;
+        document.getElementById('proj-desc').textContent = p.desc;
+      });
+    });
+  </script>
+</body>
+</html>

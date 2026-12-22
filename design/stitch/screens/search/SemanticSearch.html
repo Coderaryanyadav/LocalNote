@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lattice — Global Semantic Search</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased selection:bg-light-primary-container selection:text-light-on-primary-container">
+  <div class="min-h-screen flex flex-col bg-light-surface text-light-on-surface">
+    <!-- Top Window Bar -->
+    <header class="h-10 shrink-0 bg-light-surface-container border-b border-light-outline-variant px-gutter-md flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <button id="btn-toggle-rail" type="button" aria-label="Toggle navigation rail" class="inline-flex items-center justify-center w-7 h-7 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high hover:text-light-on-surface">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_right</span>
+        </button>
+        <div class="flex items-center gap-gutter-xs shrink-0">
+          <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">hub</span>
+          <span class="font-title text-title-sm text-light-on-surface">Lattice</span>
+        </div>
+        <span class="text-light-outline-variant" aria-hidden="true">/</span>
+        <span class="font-label text-label-md text-light-on-surface truncate">Global Semantic Search (⌘K)</span>
+      </div>
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <span class="font-mono text-mono-xs text-light-on-surface-variant">Hybrid: BM25 + nomic-embed-text</span>
+      </div>
+    </header>
+
+    <div class="flex-1 flex min-h-0 overflow-hidden">
+      <!-- Global Navigation Rail -->
+      <nav id="global-rail" aria-label="Global navigation" class="w-[48px] shrink-0 bg-light-surface-container border-r border-light-outline-variant flex flex-col justify-between py-gutter-sm px-gutter-xs">
+        <ul class="flex flex-col gap-gutter-2xs" role="list">
+          <li><button type="button" title="Home" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">home</span><span hidden class="rail-label font-label text-label-md truncate">Home</span></button></li>
+          <li><button type="button" title="Workspace" aria-current="page" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs bg-light-primary-container text-light-on-primary-container"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">folder_open</span><span hidden class="rail-label font-label text-label-md truncate">Workspace</span></button></li>
+          <li><button type="button" title="Projects" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">workspaces</span><span hidden class="rail-label font-label text-label-md truncate">Projects</span></button></li>
+          <li><button type="button" title="Tasks" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">check_box</span><span hidden class="rail-label font-label text-label-md truncate">Tasks</span></button></li>
+          <li><button type="button" title="Calendar" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">calendar_today</span><span hidden class="rail-label font-label text-label-md truncate">Calendar</span></button></li>
+          <li><button type="button" title="Knowledge Graph" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">scatter_plot</span><span hidden class="rail-label font-label text-label-md truncate">Knowledge Graph</span></button></li>
+          <li><button type="button" title="Whiteboard" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">draw</span><span hidden class="rail-label font-label text-label-md truncate">Whiteboard</span></button></li>
+          <li><button type="button" title="Audio" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">mic</span><span hidden class="rail-label font-label text-label-md truncate">Audio</span></button></li>
+          <li><button type="button" title="AI Lab" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">science</span><span hidden class="rail-label font-label text-label-md truncate">AI Lab</span></button></li>
+        </ul>
+        <div class="pt-gutter-sm border-t border-light-outline-variant">
+          <button type="button" title="Settings" class="rail-item w-full flex items-center gap-gutter-sm px-gutter-sm py-1.5 rounded-xs text-light-on-surface-variant hover:bg-light-surface-container-high"><span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">settings</span><span hidden class="rail-label font-label text-label-md truncate">Settings</span></button>
+        </div>
+      </nav>
+
+      <!-- Main Search + Preview Split -->
+      <main class="flex-1 min-w-0 bg-light-surface p-gutter-lg flex flex-col gap-gutter-md overflow-hidden">
+        <!-- Search Input & Scope Filters -->
+        <div class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm px-gutter-md py-2 rounded-md bg-light-surface-container-lowest border border-light-primary shadow-sm">
+            <span class="material-symbols-outlined text-[20px] text-light-primary shrink-0" aria-hidden="true">search</span>
+            <input id="search-input" type="text" value="sharp-wave ripples stability consolidation" class="flex-1 min-w-0 border-0 bg-transparent font-body text-body-lg text-light-on-surface focus:ring-0 p-0">
+            <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums shrink-0">4 results · 9 ms</span>
+          </div>
+          <div class="flex items-center gap-gutter-xs" role="group" aria-label="Search scope">
+            <button type="button" data-scope="all" class="scope-btn px-gutter-sm py-1 rounded-xs bg-light-primary-container text-light-on-primary-container font-label text-label-sm">All Vault (4)</button>
+            <button type="button" data-scope="doc" class="scope-btn px-gutter-sm py-1 rounded-xs bg-light-surface-container-low text-light-on-surface-variant font-label text-label-sm hover:text-light-on-surface">Documents (2)</button>
+            <button type="button" data-scope="pdf" class="scope-btn px-gutter-sm py-1 rounded-xs bg-light-surface-container-low text-light-on-surface-variant font-label text-label-sm hover:text-light-on-surface">PDFs (1)</button>
+            <button type="button" data-scope="audio" class="scope-btn px-gutter-sm py-1 rounded-xs bg-light-surface-container-low text-light-on-surface-variant font-label text-label-sm hover:text-light-on-surface">Transcripts (1)</button>
+          </div>
+        </div>
+
+        <!-- Results + Passage Preview -->
+        <div class="flex-1 min-h-0 grid grid-cols-12 gap-gutter-md">
+          <!-- Left Results List (5 cols) -->
+          <div class="col-span-5 flex flex-col gap-gutter-xs overflow-y-auto pr-1">
+            <button type="button" data-idx="0" class="res-btn p-gutter-md rounded-md bg-light-primary-container/40 border border-light-primary text-left flex flex-col gap-1">
+              <div class="flex items-center justify-between gap-gutter-xs">
+                <span class="font-title text-title-sm text-light-on-surface truncate">Spaced Repetition &amp; Consolidation.md</span>
+                <span class="font-mono text-mono-xs text-light-primary tabular-nums shrink-0">0.94</span>
+              </div>
+              <p class="font-body text-body-sm text-light-on-surface-variant line-clamp-2">First sleep cycle sharp-wave ripples raise initial FSRS stability S₀ before power-law decay.</p>
+              <span class="font-mono text-mono-xs text-light-on-surface-variant">Markdown · Line 42</span>
+            </button>
+
+            <button type="button" data-idx="1" class="res-btn p-gutter-md rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-left flex flex-col gap-1 hover:bg-light-surface-container-low">
+              <div class="flex items-center justify-between gap-gutter-xs">
+                <span class="font-title text-title-sm text-light-on-surface truncate">Cognitive Neuroscience (Ch. 4).pdf</span>
+                <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums shrink-0">0.91</span>
+              </div>
+              <p class="font-body text-body-sm text-light-on-surface-variant line-clamp-2">Sharp-wave ripples (150–250 Hz) reactivate CA3–CA1 ensembles at 10–20x compression.</p>
+              <span class="font-mono text-mono-xs text-light-on-surface-variant">PDF · Page 114</span>
+            </button>
+
+            <button type="button" data-idx="2" class="res-btn p-gutter-md rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-left flex flex-col gap-1 hover:bg-light-surface-container-low">
+              <div class="flex items-center justify-between gap-gutter-xs">
+                <span class="font-title text-title-sm text-light-on-surface truncate">Lecture 12 Audio Transcript</span>
+                <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums shrink-0">0.88</span>
+              </div>
+              <p class="font-body text-body-sm text-light-on-surface-variant line-clamp-2">Why spacing beats massed cramming: overnight synaptic replay cycles.</p>
+              <span class="font-mono text-mono-xs text-light-on-surface-variant">Audio · 14:22</span>
+            </button>
+
+            <button type="button" data-idx="3" class="res-btn p-gutter-md rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-left flex flex-col gap-1 hover:bg-light-surface-container-low">
+              <div class="flex items-center justify-between gap-gutter-xs">
+                <span class="font-title text-title-sm text-light-on-surface truncate">FSRS-4.5 Scheduling Algorithm.md</span>
+                <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums shrink-0">0.84</span>
+              </div>
+              <p class="font-body text-body-sm text-light-on-surface-variant line-clamp-2">Multiplicative stability updates conditioned on retrievability R and difficulty D.</p>
+              <span class="font-mono text-mono-xs text-light-on-surface-variant">Markdown · Line 18</span>
+            </button>
+          </div>
+
+          <!-- Right Passage Inspector (7 cols) -->
+          <section aria-label="Result preview" class="col-span-7 rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-md overflow-y-auto">
+            <div class="flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between pb-gutter-sm border-b border-light-outline-variant">
+                <div class="min-w-0">
+                  <span id="prev-meta" class="font-mono text-mono-xs text-light-primary block">Markdown · Chunk #418 · Cosine 0.94</span>
+                  <h2 id="prev-title" class="font-headline text-headline-md text-light-on-surface truncate">Spaced Repetition &amp; Consolidation.md</h2>
+                </div>
+                <div class="flex items-center gap-gutter-xs shrink-0">
+                  <button type="button" class="px-gutter-sm py-1.5 rounded-xs bg-light-surface-container border border-light-outline-variant font-label text-label-sm text-light-on-surface hover:bg-light-surface-container-high">Pin to AI Context</button>
+                  <button type="button" class="px-gutter-sm py-1.5 rounded-xs bg-light-primary text-light-on-primary font-label text-label-sm hover:opacity-90">Open in Workspace</button>
+                </div>
+              </div>
+              <p id="prev-body" class="font-body text-body-lg text-light-on-surface text-pretty leading-relaxed">
+                During NREM slow-wave sleep, hippocampal sharp-wave ripples (150–250 Hz) replay CA3–CA1 traces into neocortical networks. In FSRS-4.5, spacing reviews across sleep cycles raises initial stability S₀ and flattens the power-law forgetting curve toward target retention R = 0.90.
+              </p>
+            </div>
+            <div class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between font-mono text-mono-xs text-light-on-surface-variant">
+              <span>Backlinks: 4 documents</span>
+              <span>Last indexed: 12 ms ago</span>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <!-- Global Status Bar -->
+    <footer class="h-7 shrink-0 bg-light-surface-container border-t border-light-outline-variant px-gutter-md flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md">
+        <span class="inline-flex items-center gap-1.5 font-mono text-mono-xs text-light-on-surface"><span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span><span>Qwen-2.5-14B (Q4_K_M)</span></span>
+        <span class="text-light-outline-variant" aria-hidden="true">|</span>
+        <span class="font-mono text-mono-xs text-light-primary tabular-nums">Context: Synced (12 ms)</span>
+      </div>
+      <div class="flex items-center gap-gutter-md">
+        <span class="font-mono text-mono-xs text-light-on-surface-variant tabular-nums">Index: 1,428 chunks</span>
+        <span class="inline-flex items-center gap-1 font-mono text-mono-xs text-on-success-container bg-success-container px-1.5 py-0.5 rounded-xs"><span class="material-symbols-outlined text-[12px]" aria-hidden="true">cloud_off</span><span>Offline</span></span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const rail = document.getElementById('global-rail');
+    document.getElementById('btn-toggle-rail').addEventListener('click', () => {
+      const c = rail.classList.contains('w-[48px]');
+      rail.classList.toggle('w-[48px]', !c);
+      rail.classList.toggle('w-[172px]', c);
+      document.querySelectorAll('.rail-label').forEach(el => { el.hidden = !c; });
+    });
+
+    const PREVIEWS = [
+      { meta: 'Markdown · Chunk #418 · Cosine 0.94', title: 'Spaced Repetition & Consolidation.md', body: 'During NREM slow-wave sleep, hippocampal sharp-wave ripples (150–250 Hz) replay CA3–CA1 traces into neocortical networks. In FSRS-4.5, spacing reviews across sleep cycles raises initial stability S₀ and flattens the power-law forgetting curve toward target retention R = 0.90.' },
+      { meta: 'PDF · Page 114 · Cosine 0.91', title: 'Cognitive Neuroscience (Ch. 4).pdf', body: 'Over subsequent slow-wave sleep cycles, sharp-wave ripples (150–250 Hz) reactivate CA3–CA1 ensembles at 10–20x compression, gradually stabilizing distributed cortical connections.' },
+      { meta: 'Audio Transcript · 14:22 · Cosine 0.88', title: 'Lecture 12 Audio Transcript', body: 'Speaker 1 (14:22): This explains why spacing beats massed cramming—each sleep cycle gives the hippocampus another low-interference replay window.' },
+      { meta: 'Markdown · Chunk #209 · Cosine 0.84', title: 'FSRS-4.5 Scheduling Algorithm.md', body: 'Stability after a successful recall scales multiplicatively with current difficulty D and retrievability R, keeping long-term review intervals calibrated to 90% retention.' }
+    ];
+    document.querySelectorAll('.res-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.res-btn').forEach(b => {
+          b.classList.remove('bg-light-primary-container/40', 'border-light-primary');
+          b.classList.add('bg-light-surface-container-lowest', 'border-light-outline-variant');
+        });
+        btn.classList.add('bg-light-primary-container/40', 'border-light-primary');
+        btn.classList.remove('bg-light-surface-container-lowest', 'border-light-outline-variant');
+        const p = PREVIEWS[Number(btn.dataset.idx)];
+        document.getElementById('prev-meta').textContent = p.meta;
+        document.getElementById('prev-title').textContent = p.title;
+        document.getElementById('prev-body').textContent = p.body;
+      });
+    });
+  </script>
+</body>
+</html>
