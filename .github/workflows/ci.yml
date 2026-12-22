@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: macos-latest
@@ -27,10 +30,18 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck & build frontend
+      - name: Typecheck frontend
+        run: npm run typecheck
+
+      - name: Build frontend
         run: npm run build
 
       - name: Run Rust backend tests

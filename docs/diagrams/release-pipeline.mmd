@@ -1,0 +1,9 @@
+flowchart TD
+  Tag["Push tag v*.*.*"] --> Check["Validate version & run checks"]
+  Check --> Mac["macOS runner (aarch64-apple-darwin)"]
+  Check --> Win["Windows runner (x64)"]
+  Mac --> MacDmg["Build LocalNote .dmg / .app"]
+  Win --> WinExe["Build LocalNote .exe / .msi"]
+  MacDmg --> Checksum["Generate SHA256SUMS.txt"]
+  WinExe --> Checksum
+  Checksum --> Draft["Create GitHub Release (draft) with installers & checksums"]

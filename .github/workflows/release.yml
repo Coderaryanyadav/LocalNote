@@ -10,15 +10,52 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  check:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck & build frontend
+        run: npm run typecheck && npm run build
+
+      - name: Run Rust backend tests
+        run: cd src-tauri && cargo test --quiet
+
+  build:
+    needs: check
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: macos-latest
             args: --target aarch64-apple-darwin
+            bundle_glob: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
           - os: windows-latest
             args: ""
+            bundle_glob: src-tauri/target/release/bundle/nsis/*.exe
 
     runs-on: ${{ matrix.os }}
 
@@ -50,14 +87,45 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build & publish Tauri installers
+      - name: Build & attach Tauri installers (draft release)
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           tagName: v__VERSION__
           releaseName: "LocalNote v__VERSION__"
-          releaseBody: "Automated macOS (.dmg) and Windows (.exe/.msi) release build for LocalNote."
+          releaseBody: |
+            Automated macOS (`.dmg`, Apple Silicon) and Windows (`.exe` / `.msi`) release build for LocalNote.
+            See `CHANGELOG.md` for release notes. Verify downloads against `SHA256SUMS.txt`.
+            Note: unsigned builds require right-click → Open on first macOS launch unless Apple signing secrets are configured.
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
+
+      - name: Generate SHA-256 checksum (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          shasum -a 256 src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg > SHA256SUMS-macos.txt
+          cat SHA256SUMS-macos.txt
+
+      - name: Generate SHA-256 checksum (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)"
+          } | Set-Content SHA256SUMS-windows.txt
+          Get-Content SHA256SUMS-windows.txt
+
+      - name: Upload checksum artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sha256-${{ runner.os }}
+          path: SHA256SUMS-*.txt

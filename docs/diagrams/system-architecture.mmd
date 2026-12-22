@@ -1,0 +1,33 @@
+flowchart LR
+  subgraph UI["React 19 + TypeScript (Vite)"]
+    Rail["6-View Rail & TopBar"]
+    Views["Home · Editor · Study · Flashcards · Tasks · Settings"]
+    Studio["Lazy DocumentStudio (PDF / XLSX / PPTX)"]
+    AI["aiProvider.ts (SSE / NDJSON streaming)"]
+  end
+
+  subgraph Tauri["Tauri v2 Rust Backend (src-tauri)"]
+    Cmd["commands.rs (IPC)"]
+    Svc["services.rs & vault_indexer.rs"]
+    FS["fs_ops.rs & watcher.rs (notify)"]
+    DB["db.rs (SQLite WAL · schema v4)"]
+    Proxy["local_ai_request (loopback proxy)"]
+  end
+
+  subgraph Local["Local Machine Only"]
+    Vault[("Vault Folder (.md, .pdf, .xlsx, .pptx)")]
+    SQLite[("localnote.sqlite")]
+    LLM["LM Studio (:1234) / Ollama (:11434)"]
+  end
+
+  Rail --> Views
+  Views --> Studio
+  Views --> Cmd
+  AI --> LLM
+  AI -.CORS fallback.-> Proxy
+  Proxy --> LLM
+  Cmd --> Svc
+  Svc --> FS
+  Svc --> DB
+  FS <--> Vault
+  DB <--> SQLite

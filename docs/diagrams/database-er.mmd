@@ -1,0 +1,51 @@
+erDiagram
+  WORKSPACES ||--o{ FOLDERS : contains
+  WORKSPACES ||--o{ DOCUMENTS : owns
+  WORKSPACES ||--o{ TASKS : schedules
+  WORKSPACES ||--o{ CALENDAR_EVENTS : tracks
+  FOLDERS ||--o{ FOLDERS : parent_of
+  FOLDERS ||--o{ DOCUMENTS : organizes
+  DOCUMENTS ||--o{ DOCUMENT_REVISIONS : snapshots
+
+  WORKSPACES {
+    text id PK
+    text name
+    text root_path
+  }
+  FOLDERS {
+    text id PK
+    text workspace_id FK
+    text parent_id FK
+    text name
+  }
+  DOCUMENTS {
+    text id PK
+    text workspace_id FK
+    text folder_id FK
+    text title
+    text content_path
+    int is_private
+    int starred
+    text updated_at
+  }
+  DOCUMENT_REVISIONS {
+    text id PK
+    text doc_id FK
+    int rev_number
+    text reason
+    text checksum
+  }
+  TASKS {
+    text id PK
+    text workspace_id FK
+    text title
+    text due_date
+    text start_time
+    text category
+    text status
+    int done
+  }
+  SETTINGS {
+    text key PK
+    text value
+  }

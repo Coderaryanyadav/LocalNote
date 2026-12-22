@@ -1,0 +1,15 @@
+sequenceDiagram
+  actor User
+  participant UI as React Editor / Study
+  participant IPC as Tauri commands.rs
+  participant Svc as services.rs
+  participant FS as Disk Vault (.md)
+  participant DB as SQLite (localnote.sqlite)
+
+  User->>UI: Edit note or toggle Private
+  UI->>UI: Debounced save (per docId)
+  UI->>IPC: update_document / update_document_meta
+  IPC->>Svc: validate & resolve_safe_path
+  Svc->>DB: upsert_document / record revision
+  Svc->>FS: atomic_write (.md)
+  FS-->>UI: notify watcher event (external changes)
