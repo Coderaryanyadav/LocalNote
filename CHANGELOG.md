@@ -3,7 +3,7 @@
 All notable changes to LocalNote are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
-## [1.0.0] - Unreleased (prepared)
+## [1.0.0] - 2026-12-23
 
 ### Added
 - **Focused 6-view Study Workspace:** Home, Workspace Editor, Study Workspace, Flashcards, Tasks & Calendar, and Settings (housing General & Vault, AI Lab, and Context Inspector).

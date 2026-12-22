@@ -104,7 +104,7 @@ jobs:
             Automated macOS (`.dmg`, Apple Silicon) and Windows (`.exe` / `.msi`) release build for LocalNote.
             See `CHANGELOG.md` for release notes. Verify downloads against `SHA256SUMS.txt`.
             Note: unsigned builds require right-click → Open on first macOS launch unless Apple signing secrets are configured.
-          releaseDraft: true
+          releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
 

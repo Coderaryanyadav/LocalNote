@@ -9,6 +9,7 @@
 [![React 19](https://img.shields.io/badge/React-19-1d1c19?logo=react&logoColor=61dafb)](https://react.dev/)
 [![Rust](https://img.shields.io/badge/Rust-SQLite-a34f30?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows-4a4842)](#installation)
+[![License: MIT](https://img.shields.io/badge/License-MIT-0b6e63)](LICENSE)
 
 *Plain Markdown files on your disk. Local-only SQLite index. Zero cloud AI.*
 
@@ -180,8 +181,7 @@ LocalNote/
 - **Planned / Not yet complete:**
   - Live automated E2E desktop tests (Playwright/WebDriver) for restart persistence.
   - Local Whisper offline fallback for voice transcription on runtimes without Web Speech API.
-  - Apple Developer ID code signing & notarization (requires maintainer secrets in GitHub Actions).
-  - Choose and add a `LICENSE` file (pending maintainer confirmation).
+  - Apple Developer ID code signing & notarization (optional; current releases are unsigned).
 
 ---
 
