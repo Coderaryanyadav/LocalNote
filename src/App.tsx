@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import { AiPanel } from "./components/AiPanel";
 import { Editor } from "./components/Editor";
@@ -16,12 +16,6 @@ import { SemanticSearchModal } from "./components/screens/SemanticSearchModal";
 import { SettingsScreen } from "./components/screens/SettingsScreen";
 import { StudyWorkspaceScreen } from "./components/screens/StudyWorkspaceScreen";
 import { TasksCalendarScreen } from "./components/screens/TasksCalendarScreen";
-
-const DocumentStudioScreen = lazy(() =>
-  import("./components/screens/DocumentStudioScreen").then((m) => ({
-    default: m.DocumentStudioScreen,
-  })),
-);
 import type {
   ChatMessage,
   Conversation,
@@ -57,7 +51,6 @@ const VIEW_LABELS: Record<AppView, string> = {
   "study-workspace": "Study Workspace",
   "version-history": "Version History & Diff",
   "context-inspector": "Context Inspector",
-  "doc-studio": "Office & PDF Studio",
   settings: "Settings & Privacy",
 };
 
@@ -249,10 +242,6 @@ export default function App() {
 
   const [toast, setToast] = useState<string | null>(null);
   const [vaultSyncTick, setVaultSyncTick] = useState(0);
-  const [openFileContext, setOpenFileContext] = useState<{ label: string; text: string } | null>(
-    null,
-  );
-  const [studioDocId, setStudioDocId] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
   const saveTimersRef = useRef<Map<string, number>>(new Map());
 
@@ -549,12 +538,6 @@ export default function App() {
     const target = docs.find((d) => d.id === id);
     if (!target) {
       showToast("Document not found in the active workspace.");
-      return;
-    }
-    const ext = (target.contentPath ?? target.title).split(".").pop()?.toLowerCase() ?? "";
-    if (ext === "pdf" || ext === "pptx" || ext === "xlsx" || ext === "xls" || ext === "csv") {
-      setStudioDocId(id);
-      setActiveView("doc-studio");
       return;
     }
     setOpenTabs((prev) => (prev.includes(id) ? prev : [...prev, id]));
@@ -1037,10 +1020,6 @@ export default function App() {
         .sort((a, b) => b.score - a.score)
         .slice(0, 4);
 
-      const fileBlock = openFileContext
-        ? `\n\n### Currently Open File: ${openFileContext.label}\n${openFileContext.text}`
-        : "";
-
       const contextBlock =
         (ranked.length > 0
           ? ranked
@@ -1049,7 +1028,7 @@ export default function App() {
                   `### Note: "${doc.title}"${doc.id === activeDoc?.id ? " (ACTIVE)" : ""}\n${doc.content.slice(0, doc.id === activeDoc?.id ? 3200 : 900)}`,
               )
               .join("\n\n")
-          : "No authorized shared notes matched (private notes are always excluded).") + fileBlock;
+          : "No authorized shared notes matched (private notes are always excluded).");
 
       const usedSources = ranked.map(({ doc }) => ({
         id: `src-${now}-${doc.id}`,
@@ -1204,7 +1183,7 @@ export default function App() {
           );
         });
     },
-    [activeConversationId, activeDoc, contextOverrides, docs, conversations, selectedModelId, changeDoc, showToast, openFileContext],
+    [activeConversationId, activeDoc, contextOverrides, docs, conversations, selectedModelId, changeDoc, showToast],
   );
 
   const topbarTitle =
@@ -1229,8 +1208,7 @@ export default function App() {
             showWorkspaceControls={
               activeView === "workspace" ||
               activeView === "graph" ||
-              activeView === "version-history" ||
-              activeView === "doc-studio"
+              activeView === "version-history"
             }
             onToggleExplorer={() => setExplorerOpen((value) => !value)}
             onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")}
@@ -1239,7 +1217,7 @@ export default function App() {
           />
 
           <div className="workspace">
-            {(activeView === "workspace" || activeView === "graph" || activeView === "version-history" || activeView === "doc-studio") && explorerOpen ? (
+            {(activeView === "workspace" || activeView === "graph" || activeView === "version-history") && explorerOpen ? (
               <>
                 <Explorer
                   width={explorerWidth}
@@ -1280,68 +1258,23 @@ export default function App() {
               </>
             ) : null}
 
-            {activeView === "workspace" || activeView === "graph" || activeView === "version-history" || activeView === "doc-studio" ? (
+            {activeView === "workspace" || activeView === "graph" || activeView === "version-history" ? (
               <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
-                <div className="view-subnav" role="tablist" aria-label="Notes view mode">
-                  <div className="ln-tabs">
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeView === "workspace"}
-                      className={`ln-tab${activeView === "workspace" ? " is-active" : ""}`}
-                      onClick={() => setActiveView("workspace")}
-                    >
-                      Editor
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeView === "doc-studio"}
-                      className={`ln-tab${activeView === "doc-studio" ? " is-active" : ""}`}
-                      onClick={() => setActiveView("doc-studio")}
-                    >
-                      PDF / Excel / PPTX
-                    </button>
-                  </div>
-                  {openFileContext ? (
-                    <span className="ln-badge ln-badge--accent" title="Attached to AI context">
-                      AI reading: {openFileContext.label}
-                    </span>
-                  ) : null}
-                </div>
-                {activeView === "workspace" ? (
-                  <Editor
-                    docs={docs}
-                    folders={folders}
-                    activeDocId={activeDocId}
-                    activeDoc={activeDoc}
-                    openTabs={openTabs}
-                    saveState={saveState}
-                    onOpenDoc={openDoc}
-                    onCloseTab={closeTab}
-                    onCreateDoc={() => createDoc()}
-                    onCreateDocWithTitle={(title) => createDoc(title)}
-                    onChangeDoc={changeDoc}
-                    onTogglePrivacy={togglePrivacy}
-                    onCreateFlashcard={addFlashcard}
-                  />
-                ) : (
-                  <Suspense
-                    fallback={
-                      <div className="ln-empty" style={{ margin: 24 }}>
-                        Loading PDF / Office Studio…
-                      </div>
-                    }
-                  >
-                    <DocumentStudioScreen
-                      autoOpenDocId={studioDocId}
-                      onToast={showToast}
-                      onContextChange={(label, text) =>
-                        setOpenFileContext(label ? { label, text } : null)
-                      }
-                    />
-                  </Suspense>
-                )}
+                <Editor
+                  docs={docs}
+                  folders={folders}
+                  activeDocId={activeDocId}
+                  activeDoc={activeDoc}
+                  openTabs={openTabs}
+                  saveState={saveState}
+                  onOpenDoc={openDoc}
+                  onCloseTab={closeTab}
+                  onCreateDoc={() => createDoc()}
+                  onCreateDocWithTitle={(title) => createDoc(title)}
+                  onChangeDoc={changeDoc}
+                  onTogglePrivacy={togglePrivacy}
+                  onCreateFlashcard={addFlashcard}
+                />
               </div>
             ) : null}
 
@@ -1509,7 +1442,7 @@ export default function App() {
               </div>
             ) : null}
 
-            {(activeView === "workspace" || activeView === "graph" || activeView === "version-history" || activeView === "doc-studio") && aiOpen ? (
+            {(activeView === "workspace" || activeView === "graph" || activeView === "version-history") && aiOpen ? (
               <>
                 <ResizeHandle
                   label="Resize AI panel"

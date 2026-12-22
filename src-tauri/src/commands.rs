@@ -561,6 +561,56 @@ pub fn remove_vault(
     state.db.delete_workspace(&workspace_id).map_err(map_err)
 }
 
+#[tauri::command]
+pub fn open_vault_file_native(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<(), ErrorPayload> {
+    let meta = state.db.get_document(&id).map_err(map_err)?;
+    let vault_root = resolve_workspace_root(&state.db, &meta.workspace_id)?;
+    let target = localnote_backend::fs_ops::resolve_safe_path(Path::new(&vault_root), Path::new(&meta.content_path))
+        .map_err(map_err)?;
+    if !target.exists() {
+        return Err(ErrorPayload {
+            code: "NOT_FOUND",
+            message: format!("File not found on disk: {}", meta.content_path),
+        });
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(&target)
+            .spawn()
+            .map_err(|e| ErrorPayload {
+                code: "IO_ERROR",
+                message: format!("Failed to open file in native app: {e}"),
+            })?;
+        return Ok(());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", &target.to_string_lossy()])
+            .spawn()
+            .map_err(|e| ErrorPayload {
+                code: "IO_ERROR",
+                message: format!("Failed to open file in native app: {e}"),
+            })?;
+        return Ok(());
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(&target)
+            .spawn()
+            .map_err(|e| ErrorPayload {
+                code: "IO_ERROR",
+                message: format!("Failed to open file in native app: {e}"),
+            })?;
+        Ok(())
+    }
+}
+
 /// Opens an existing directory (or creates a new one) as an Obsidian-style vault,
 /// ensures `.obsidian/` and `Attachments/` exist, and indexes all Markdown files.
 /// Opens a native OS folder picker dialog so the user can point to any folder

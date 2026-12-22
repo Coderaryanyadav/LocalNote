@@ -95,6 +95,7 @@ fn main() {
             commands::watch_vault,
             commands::sync_vault_from_disk,
             commands::remove_vault,
+            commands::open_vault_file_native,
             commands::pick_folder,
             commands::open_vault_folder,
             commands::import_markdown_folder,

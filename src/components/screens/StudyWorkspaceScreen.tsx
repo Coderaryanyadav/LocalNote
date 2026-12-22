@@ -551,11 +551,22 @@ export function StudyWorkspaceScreen({
       setPdfError(null);
       const displayName = meta.content_path.split(/[/\\]/).pop() || found.title;
       setPdfName(displayName);
-      setLoadedStudyDoc({ name: displayName, bytes: new Uint8Array(bytes) });
+      setLoadedStudyDoc({ id: docId, name: displayName, bytes: new Uint8Array(bytes) });
     } catch (err) {
       setPdfError(`Could not open file: ${formatError(err)}`);
     }
   }
+
+  // Auto-load binary/office vault files (.docx, .pdf, .pptx, .xlsx, .xls, .csv) clicked in Explorer.
+  useEffect(() => {
+    if (!doc || !isDesktopRuntime()) return;
+    const ext = (doc.contentPath ?? doc.title).split(".").pop()?.toLowerCase() ?? "";
+    if (!/^(pdf|pptx|docx|xlsx|xls|csv)$/.test(ext)) return;
+    void handleSelectVaultDoc(doc.id);
+    if (!columns.left.includes("pdf") && !columns.right.includes("pdf")) {
+      setColumns((prev) => ({ ...prev, left: ["pdf", ...prev.left] }));
+    }
+  }, [doc?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const textbookPane = (
     <section

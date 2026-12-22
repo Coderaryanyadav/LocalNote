@@ -10,3 +10,10 @@
 *.exe binary
 *.msi binary
 *.pdf binary
+
+# Fix GitHub Linguist language breakdown so TypeScript & Rust are primary
+design/** linguist-vendored
+docs/** linguist-documentation
+public/** linguist-vendored
+*.html linguist-vendored
+index.html -linguist-vendored

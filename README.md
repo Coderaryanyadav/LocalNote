@@ -37,9 +37,6 @@ pnpm run tauri dev
 | :---: | :---: |
 | ![LocalNote Light Theme](docs/screenshots/workspace-light.png) | ![LocalNote Dark Theme](docs/screenshots/workspace-dark.png) |
 
-<!-- DEMO VIDEO PLACEHOLDER: Replace the src URL below with a GitHub-hosted MP4 or committed docs/screenshots/demo.mp4 -->
-> **Demo video:** *Placeholder — drop a short screen recording (`docs/screenshots/demo.mp4`) here using a `<video>` tag or GitHub drag-and-drop MP4 upload.*
-
 ---
 
 ## What Is LocalNote?
@@ -162,4 +159,4 @@ LocalNote/
 
 ## Contributing & Support
 
-- [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SUPPORT.md](SUPPORT.md) · [CHANGELOG.md](CHANGELOG.md)
+- [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SUPPORT.md](SUPPORT.md) · [CHANGELOG.md](CHANGELOG.md) · [Project Progress](docs/PROJECT_PROGRESS.md)

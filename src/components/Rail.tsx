@@ -21,7 +21,6 @@ export type AppView =
   | "study-workspace"
   | "version-history"
   | "context-inspector"
-  | "doc-studio"
   | "settings";
 
 interface NavItem {
@@ -39,7 +38,7 @@ export const PRIMARY_NAV: NavItem[] = [
     label: "Workspace Editor",
     shortcut: "⌘2",
     icon: Files,
-    matches: ["workspace", "graph", "version-history", "doc-studio"],
+    matches: ["workspace", "graph", "version-history"],
   },
   {
     id: "study-workspace",

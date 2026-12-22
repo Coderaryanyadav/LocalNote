@@ -202,6 +202,8 @@ export const backend = {
     ),
   removeVault: (workspaceId: string) =>
     invokeReal<void>("remove_vault", { workspaceId }),
+  openVaultFileNative: (id: string) =>
+    invokeReal<void>("open_vault_file_native", { id }),
   pickFolder: () => invokeReal<string | null>("pick_folder"),
   openVaultFolder: (path: string, name: string) =>
     invokeReal<

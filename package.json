@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
+    "docx-preview": "^0.4.1",
     "jszip": "^3.10.2",
     "lucide-react": "^1.94.0",
     "pdf-lib": "^1.17.1",

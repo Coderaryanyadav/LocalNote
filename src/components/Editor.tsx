@@ -25,6 +25,9 @@ import {
 import type { Doc, Folder } from "../types/models";
 import { Tooltip } from "./Tooltip";
 import { MarkdownPreview } from "./MarkdownPreview";
+import { DocumentViewer, type LoadedStudyDoc } from "./DocumentViewer";
+import { backend, isDesktopRuntime } from "../lib/backend";
+import { formatError } from "../lib/format";
 
 interface EditorProps {
   docs: Doc[];
@@ -297,6 +300,43 @@ export function Editor({
   const words = content.trim() === "" ? 0 : content.trim().split(/\s+/).length;
   const chars = content.length;
 
+  const activeExt = (activeDoc?.contentPath ?? activeDoc?.title ?? "")
+    .split(".")
+    .pop()
+    ?.toLowerCase() ?? "";
+  const isOfficeDoc = /^(pdf|pptx|docx|xlsx|xls|csv)$/.test(activeExt);
+  const [officeDoc, setOfficeDoc] = useState<LoadedStudyDoc | null>(null);
+  const [officeError, setOfficeError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!activeDoc || !isOfficeDoc) {
+      setOfficeDoc(null);
+      setOfficeError(null);
+      return;
+    }
+    if (!isDesktopRuntime()) {
+      setOfficeDoc(null);
+      setOfficeError("Viewing office/PDF files from your vault requires the desktop app.");
+      return;
+    }
+    let cancelled = false;
+    setOfficeDoc(null);
+    setOfficeError(null);
+    backend
+      .readVaultFileBytes(activeDoc.id)
+      .then(([meta, bytes]) => {
+        if (cancelled) return;
+        const name = meta.content_path.split(/[/\\]/).pop() || activeDoc.title;
+        setOfficeDoc({ id: activeDoc.id, name, bytes: new Uint8Array(bytes) });
+      })
+      .catch((err) => {
+        if (!cancelled) setOfficeError(`Could not open file: ${formatError(err)}`);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeDoc?.id, isOfficeDoc]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Auto-grow the Markdown source area so the page scrolls, not the textarea.
   useEffect(() => {
     const el = textareaRef.current;
@@ -470,7 +510,17 @@ export function Editor({
         </Tooltip>
       </div>
 
-      {activeDoc ? (
+      {activeDoc && isOfficeDoc ? (
+        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
+          {officeError ? (
+            <div className="ln-empty" style={{ margin: 24 }}>{officeError}</div>
+          ) : officeDoc ? (
+            <DocumentViewer doc={officeDoc} />
+          ) : (
+            <div className="ln-empty" style={{ margin: 24 }}>Loading {activeDoc.title}…</div>
+          )}
+        </div>
+      ) : activeDoc ? (
         <>
           <div className="editor-toolbar" role="toolbar" aria-label="Formatting">
             <div className="ln-select-wrap toolbar-heading">
