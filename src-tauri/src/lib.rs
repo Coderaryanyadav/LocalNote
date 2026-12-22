@@ -4,10 +4,13 @@ pub mod db;
 pub mod error;
 pub mod fs_ops;
 pub mod importer;
+pub mod obsidian_compat;
 pub mod productivity;
 pub mod search_graph;
 pub mod services;
+pub mod vault_indexer;
 pub mod versioning;
+pub mod watcher;
 
 pub use action_queue::{ActionSafetyQueue, ActionStatus, AuditEntry, PendingAiAction};
 pub use context_engine::{
@@ -17,13 +20,16 @@ pub use context_engine::{
 pub use db::{Database, DocumentMeta, Folder, Project, Workspace};
 pub use error::{AppError, AppResult, ErrorPayload};
 pub use importer::{import_markdown_folder, ImportReport};
+pub use obsidian_compat::{ensure_obsidian_layout, read_obsidian_app_config, set_attachment_folder};
 pub use productivity::{
-    create_event, create_task, list_events, list_tasks, migrate_productivity, toggle_task,
-    CalendarEventRecord, TaskRecord,
+    create_event, create_task, delete_task, list_events, list_tasks, migrate_productivity,
+    toggle_task, update_task, CalendarEventRecord, TaskRecord,
 };
 pub use search_graph::{EdgeOrigin, GraphEdge, SearchAndGraph, SearchDoc, SearchHit};
 pub use services::{SyncStatus, WorkspaceService};
+pub use vault_indexer::{rebuild_vault_index, VaultScanReport};
 pub use versioning::{
     backup_sqlite, content_checksum, list_revisions, migrate_versioning, record_deleted_document,
     record_revision, restore_revision, DeletedDocumentRecord, DocumentRevision,
 };
+pub use watcher::VaultWatcher;

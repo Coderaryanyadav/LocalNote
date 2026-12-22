@@ -29,14 +29,23 @@ fn visit_dir(
 ) -> AppResult<()> {
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
+        let file_type = entry.file_type()?;
+        if file_type.is_symlink() {
+            continue;
+        }
         let path = entry.path();
-        if path.is_dir() {
+        if file_type.is_dir() {
             visit_dir(root, &path, vault_root, report)?;
             continue;
         }
         let rel = path.strip_prefix(root).unwrap_or(&path);
         let rel_str = rel.to_string_lossy().to_string();
-        if path.extension().and_then(|e| e.to_str()) != Some("md") {
+        let is_md = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("md"))
+            .unwrap_or(false);
+        if !is_md {
             report.unsupported.push(rel_str);
             continue;
         }

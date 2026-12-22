@@ -70,7 +70,7 @@ pub struct AssembledContext {
 }
 
 fn estimate_tokens(text: &str) -> usize {
-    (text.len() + 3) / 4
+    (text.chars().count() + 3) / 4
 }
 
 #[derive(Debug, Default)]
@@ -150,15 +150,22 @@ impl ContextEngine {
                 });
                 continue;
             }
-            let cost = estimate_tokens(&mem.content);
+            let formatted = format!("[memory:{}] {}", mem.id, mem.content);
+            let cost = estimate_tokens(&formatted);
             if used + cost <= token_budget {
                 used += cost;
-                prompt_parts.push(format!("[memory:{}] {}", mem.id, mem.content));
+                prompt_parts.push(formatted);
                 included.push(AssembledSource {
                     id: mem.id.clone(),
                     title: "Approved memory".into(),
                     revision: 1,
                     tokens: cost,
+                });
+            } else {
+                excluded.push(ExcludedSource {
+                    id: mem.id.clone(),
+                    title: "Approved memory".into(),
+                    reason: "Token budget exceeded".into(),
                 });
             }
         }
@@ -198,13 +205,14 @@ impl ContextEngine {
                     continue;
                 }
             }
-            let cost = estimate_tokens(&doc.content);
+            let formatted = format!(
+                "[doc:{} rev:{}] {}: {}",
+                doc.id, doc.revision, doc.title, doc.content
+            );
+            let cost = estimate_tokens(&formatted);
             if used + cost <= token_budget {
                 used += cost;
-                prompt_parts.push(format!(
-                    "[doc:{} rev:{}] {}: {}",
-                    doc.id, doc.revision, doc.title, doc.content
-                ));
+                prompt_parts.push(formatted);
                 included.push(AssembledSource {
                     id: doc.id.clone(),
                     title: doc.title.clone(),

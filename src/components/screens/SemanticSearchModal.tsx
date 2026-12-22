@@ -1,43 +1,107 @@
-import { useState } from "react";
-import { CheckSquare, FileText, Folder, Search, X } from "lucide-react";
-import type { Doc } from "../../data/sample";
-import type { ProjectItem, TaskItem } from "../../data/sampleScreens";
+import { useEffect, useMemo, useState } from "react";
+import { CheckSquare, FileText, Search, X } from "lucide-react";
+import type { Doc } from "../../types/models";
+import type { TaskItem } from "../../types/screens";
+import { formatDocTitle } from "../../lib/format";
 
 interface SemanticSearchModalProps {
   open: boolean;
   docs: Doc[];
   tasks: TaskItem[];
-  projects: ProjectItem[];
   onClose: () => void;
   onOpenDoc: (id: string) => void;
   onNavigate: (view: string) => void;
 }
 
+type SearchHit =
+  | { key: string; kind: "note"; id: string; title: string; meta: string }
+  | { key: string; kind: "task"; id: string; title: string; meta: string };
+
 export function SemanticSearchModal({
   open,
   docs,
   tasks,
-  projects,
   onClose,
   onOpenDoc,
   onNavigate,
 }: SemanticSearchModalProps) {
   const [query, setQuery] = useState("");
-  const [scope, setScope] = useState<"all" | "notes" | "tasks" | "projects">("all");
+  const [scope, setScope] = useState<"all" | "notes" | "tasks">("all");
+  const [activeIdx, setActiveIdx] = useState(0);
+
+  useEffect(() => {
+    if (!open) {
+      setQuery("");
+      setScope("all");
+      setActiveIdx(0);
+    }
+  }, [open]);
+
+  const hits = useMemo<SearchHit[]>(() => {
+    const q = query.trim().toLowerCase();
+    const list: SearchHit[] = [];
+
+    if (scope === "all" || scope === "notes") {
+      for (const d of docs) {
+        const display = formatDocTitle(d.title);
+        if (!q || display.toLowerCase().includes(q) || d.content.toLowerCase().includes(q)) {
+          list.push({
+            key: `n-${d.id}`,
+            kind: "note",
+            id: d.id,
+            title: display,
+            meta: d.updatedLabel || "Note",
+          });
+        }
+      }
+    }
+    if (scope === "all" || scope === "tasks") {
+      for (const t of tasks) {
+        if (!q || t.title.toLowerCase().includes(q)) {
+          list.push({
+            key: `t-${t.id}`,
+            kind: "task",
+            id: t.id,
+            title: t.title,
+            meta: t.dueDate ?? "Task",
+          });
+        }
+      }
+    }
+    return list;
+  }, [query, scope, docs, tasks]);
+
+  useEffect(() => {
+    setActiveIdx(0);
+  }, [query, scope]);
+
+  function openHit(hit: SearchHit) {
+    if (hit.kind === "note") onOpenDoc(hit.id);
+    else onNavigate("tasks");
+    onClose();
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        onClose();
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setActiveIdx((i) => (hits.length === 0 ? 0 : (i + 1) % hits.length));
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setActiveIdx((i) => (hits.length === 0 ? 0 : (i - 1 + hits.length) % hits.length));
+      } else if (e.key === "Enter" && hits[activeIdx]) {
+        e.preventDefault();
+        openHit(hits[activeIdx]);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose, hits, activeIdx]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!open) return null;
-
-  const q = query.trim().toLowerCase();
-  const docHits = scope === "all" || scope === "notes"
-    ? docs.filter((d) => !q || d.title.toLowerCase().includes(q) || d.content.toLowerCase().includes(q)).slice(0, 5)
-    : [];
-  const taskHits = scope === "all" || scope === "tasks"
-    ? tasks.filter((t) => !q || t.title.toLowerCase().includes(q)).slice(0, 4)
-    : [];
-  const projectHits = scope === "all" || scope === "projects"
-    ? projects.filter((p) => !q || p.name.toLowerCase().includes(q)).slice(0, 3)
-    : [];
-  const hasAny = docHits.length + taskHits.length + projectHits.length > 0;
 
   return (
     <div
@@ -52,17 +116,22 @@ export function SemanticSearchModal({
           <input
             className="search-modal-input"
             autoFocus
-            placeholder="Search notes, tasks, and projects…"
+            placeholder="Search notes and tasks…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <button type="button" className="ln-btn ln-btn--ghost ln-btn--icon ln-btn--sm" aria-label="Close search" onClick={onClose}>
+          <button
+            type="button"
+            className="ln-btn ln-btn--ghost ln-btn--icon ln-btn--sm"
+            aria-label="Close search"
+            onClick={onClose}
+          >
             <X size={15} />
           </button>
         </div>
 
         <div style={{ display: "flex", gap: 6, padding: "8px 14px", borderBottom: "1px solid var(--ln-color-border-subtle)" }}>
-          {(["all", "notes", "tasks", "projects"] as const).map((key) => (
+          {(["all", "notes", "tasks"] as const).map((key) => (
             <button
               key={key}
               type="button"
@@ -75,63 +144,57 @@ export function SemanticSearchModal({
         </div>
 
         <div style={{ overflowY: "auto", padding: 10, display: "flex", flexDirection: "column", gap: 4 }}>
-          {!hasAny ? (
+          {hits.length === 0 ? (
             <div className="ln-empty" style={{ margin: 8 }}>No matches found for “{query}”.</div>
-          ) : null}
+          ) : (
+            hits.map((hit, idx) => (
+              <button
+                key={hit.key}
+                type="button"
+                className={`ln-list-row${idx === activeIdx ? " is-selected" : ""}`}
+                onMouseEnter={() => setActiveIdx(idx)}
+                onClick={() => openHit(hit)}
+              >
+                <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                  {hit.kind === "note" ? (
+                    <FileText size={14} style={{ color: "var(--ln-color-text-tertiary)" }} />
+                  ) : (
+                    <CheckSquare size={14} style={{ color: "var(--ln-color-text-tertiary)" }} />
+                  )}
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {hit.title}
+                  </span>
+                </span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flex: "none" }}>
+                  <span className="ln-stat-label">{hit.meta}</span>
+                  <span className="ln-badge">
+                    {hit.kind[0].toUpperCase() + hit.kind.slice(1)}
+                  </span>
+                </span>
+              </button>
+            ))
+          )}
+        </div>
 
-          {docHits.map((doc) => (
-            <button
-              key={doc.id}
-              type="button"
-              className="ln-list-row"
-              onClick={() => {
-                onOpenDoc(doc.id);
-                onClose();
-              }}
-            >
-              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <FileText size={14} style={{ color: "var(--ln-color-text-tertiary)" }} />
-                <span>{doc.title}</span>
-              </span>
-              <span className="ln-badge">Note</span>
-            </button>
-          ))}
-
-          {taskHits.map((task) => (
-            <button
-              key={task.id}
-              type="button"
-              className="ln-list-row"
-              onClick={() => {
-                onNavigate("tasks");
-                onClose();
-              }}
-            >
-              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <CheckSquare size={14} style={{ color: "var(--ln-color-text-tertiary)" }} />
-                <span>{task.title}</span>
-              </span>
-              <span className="ln-badge">Task</span>
-            </button>
-          ))}
-
-          {projectHits.map((project) => (
-            <button
-              key={project.id}
-              type="button"
-              className="ln-list-row"
-              onClick={() => {
-                onNavigate("projects");
-                onClose();
-              }}
-            >
-              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <Folder size={14} style={{ color: "var(--ln-color-text-tertiary)" }} />
-                <span>{project.name}</span>
-              </span>
-              <span className="ln-badge">Project</span>
-            </button>
-          ))}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: "8px 14px",
+            borderTop: "1px solid var(--ln-color-border-subtle)",
+            background: "var(--ln-color-surface-sunken)",
+            fontSize: 11,
+            color: "var(--ln-color-text-tertiary)",
+          }}
+        >
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+            <span><kbd className="ln-kbd">↑↓</kbd> Navigate</span>
+            <span><kbd className="ln-kbd">↵</kbd> Open</span>
+          </span>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <kbd className="ln-kbd">Esc</kbd> Close
+          </span>
         </div>
       </div>
     </div>

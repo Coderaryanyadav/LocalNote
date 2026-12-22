@@ -5,18 +5,40 @@ import { isDesktopRuntime } from "../lib/backend";
 interface StatusBarProps {
   modelId: string;
   saveState: "saved" | "saving";
+  schemaVersion?: number;
+  aiOnline?: boolean;
 }
 
-export function StatusBar({ modelId, saveState }: StatusBarProps) {
+export function StatusBar({
+  modelId,
+  saveState,
+  schemaVersion,
+  aiOnline = false,
+}: StatusBarProps) {
   const desktop = isDesktopRuntime();
+  const dbLabel = desktop
+    ? schemaVersion
+      ? `Local SQLite · schema v${schemaVersion}`
+      : "Local SQLite"
+    : "Browser preview";
 
   return (
     <footer className="statusbar" aria-label="Workspace status">
       <div className="statusbar-group">
-        <Tooltip label="Configured local model (check AI Lab for live runtime status)" side="top">
+        <Tooltip
+          label={
+            aiOnline
+              ? `Connected to local AI (${modelId})`
+              : `No local AI runtime detected. Open Settings → AI Lab to verify.`
+          }
+          side="top"
+        >
           <span className="status-item" data-testid="status-model">
-            <span className="status-dot" />
-            <span>Model: {modelId}</span>
+            <span
+              className="status-dot"
+              style={!aiOnline ? { background: "var(--ln-color-text-tertiary)" } : undefined}
+            />
+            <span>{aiOnline ? `Local AI: ${modelId}` : "Local AI: offline"}</span>
           </span>
         </Tooltip>
         <Tooltip label="All notes stay on your device" side="top">
@@ -39,7 +61,7 @@ export function StatusBar({ modelId, saveState }: StatusBarProps) {
       <div className="statusbar-group statusbar-right">
         <span className="status-item status-hide-sm">
           <Database size={12} />
-          <span>{desktop ? "Local SQLite · schema v3" : "Browser preview"}</span>
+          <span>{dbLabel}</span>
         </span>
       </div>
     </footer>

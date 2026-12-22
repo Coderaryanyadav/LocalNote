@@ -71,6 +71,9 @@ impl ActionSafetyQueue {
             .iter_mut()
             .find(|a| a.id == id)
             .ok_or_else(|| AppError::NotFound(format!("action {id}")))?;
+        if act.status != ActionStatus::PendingApproval {
+            return Err(AppError::Validation("only pending actions can be rejected".into()));
+        }
         act.status = ActionStatus::Rejected;
         self.audit_log.push(AuditEntry {
             action_id: id.into(),

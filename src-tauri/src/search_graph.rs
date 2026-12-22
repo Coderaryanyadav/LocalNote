@@ -50,6 +50,9 @@ impl SearchAndGraph {
     }
 
     pub fn add_edge(&mut self, from: &str, to: &str, origin: EdgeOrigin) {
+        if from == to {
+            return;
+        }
         let exists = self.edges.iter().any(|e| e.from == from && e.to == to);
         if !exists {
             self.edges.push(GraphEdge {
@@ -65,11 +68,13 @@ impl SearchAndGraph {
     }
 
     pub fn search(&self, query: &str) -> Vec<SearchHit> {
-        let terms: Vec<String> = query
+        let mut terms: Vec<String> = query
             .to_lowercase()
             .split_whitespace()
             .map(str::to_string)
             .collect();
+        terms.sort();
+        terms.dedup();
         if terms.is_empty() {
             return vec![];
         }

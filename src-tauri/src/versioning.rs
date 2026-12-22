@@ -1,5 +1,3 @@
-use std::collections::hash_map::DefaultHasher;
-use std::hash::{Hash, Hasher};
 use std::path::Path;
 
 use rusqlite::{params, Connection, OptionalExtension};
@@ -49,10 +47,14 @@ CREATE TABLE IF NOT EXISTS deleted_documents (
 CREATE INDEX IF NOT EXISTS idx_revisions_doc ON document_revisions(doc_id, rev_number DESC);
 "#;
 
+/// Deterministic 64-bit FNV-1a checksum (stable across Rust versions & platforms).
 pub fn content_checksum(content: &str) -> String {
-    let mut hasher = DefaultHasher::new();
-    content.hash(&mut hasher);
-    format!("{:016x}", hasher.finish())
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for byte in content.as_bytes() {
+        hash ^= *byte as u64;
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    format!("{hash:016x}")
 }
 
 pub fn migrate_versioning(conn: &mut Connection) -> AppResult<()> {
@@ -135,13 +137,13 @@ pub fn list_revisions(conn: &Connection, doc_id: &str) -> AppResult<Vec<Document
 }
 
 /// Restores a previous revision while preserving `current_content` first.
+/// Verifies `target_rev` exists before writing any snapshot so failed restores never pollute history.
 pub fn restore_revision(
     conn: &Connection,
     doc_id: &str,
     target_rev: i64,
     current_content: &str,
 ) -> AppResult<String> {
-    let _ = record_revision(conn, doc_id, current_content, "pre-restore-snapshot")?;
     let target: Option<String> = conn
         .query_row(
             "SELECT content FROM document_revisions WHERE doc_id = ?1 AND rev_number = ?2",
@@ -152,6 +154,7 @@ pub fn restore_revision(
     let restored = target.ok_or_else(|| {
         AppError::NotFound(format!("revision {target_rev} for document {doc_id}"))
     })?;
+    let _ = record_revision(conn, doc_id, current_content, "pre-restore-snapshot")?;
     let _ = record_revision(conn, doc_id, &restored, "restore")?;
     Ok(restored)
 }
@@ -177,8 +180,14 @@ pub fn record_deleted_document(
 
 /// Creates a consistent live SQLite backup via `VACUUM INTO`.
 pub fn backup_sqlite(conn: &Connection, dest: &Path) -> AppResult<()> {
+    if !dest.is_absolute() {
+        return Err(AppError::UnsafePath("backup destination must be an absolute path".into()));
+    }
     if dest.exists() {
         return Err(AppError::Validation("backup destination already exists".into()));
+    }
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent)?;
     }
     let path_str = dest
         .to_str()

@@ -25,6 +25,11 @@ export interface LocalAIProvider {
   checkHealth(timeoutMs?: number): Promise<{ online: boolean; error?: string }>;
   listModels(timeoutMs?: number): Promise<LocalModel[]>;
   chat(req: ChatRequest, timeoutMs?: number): Promise<string>;
+  streamChat(
+    req: ChatRequest,
+    onToken: (partial: string) => void,
+    timeoutMs?: number,
+  ): Promise<string>;
 }
 
 const ALLOWED_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
@@ -117,6 +122,61 @@ export function createOllamaProvider(rawUrl = "http://127.0.0.1:11434"): LocalAI
       );
       return data.message?.content ?? "";
     },
+    async streamChat(req, onToken, timeoutMs = 60000) {
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+      const onExternalAbort = () => controller.abort();
+      req.signal?.addEventListener("abort", onExternalAbort);
+      try {
+        const res = await fetch(`${baseUrl}/api/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: req.model,
+            messages: req.messages,
+            stream: true,
+            options: { temperature: req.temperature ?? 0.4 },
+          }),
+          signal: controller.signal,
+        });
+        if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let full = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() ?? "";
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed) continue;
+            try {
+              const json = JSON.parse(trimmed) as { message?: { content?: string } };
+              const chunk = json.message?.content ?? "";
+              if (chunk) {
+                full += chunk;
+                onToken(full);
+              }
+            } catch {
+              /* ignore partial line */
+            }
+          }
+        }
+        return full;
+      } catch (err) {
+        if (req.signal?.aborted) throw err;
+        // Fallback through Rust loopback proxy when CORS blocks direct streaming fetch.
+        const full = await this.chat(req, timeoutMs);
+        onToken(full);
+        return full;
+      } finally {
+        window.clearTimeout(timer);
+        req.signal?.removeEventListener("abort", onExternalAbort);
+      }
+    },
   };
 }
 
@@ -157,6 +217,65 @@ export function createLMStudioProvider(rawUrl = "http://127.0.0.1:1234"): LocalA
       );
       return data.choices?.[0]?.message?.content ?? "";
     },
+    async streamChat(req, onToken, timeoutMs = 60000) {
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+      const onExternalAbort = () => controller.abort();
+      req.signal?.addEventListener("abort", onExternalAbort);
+      try {
+        const res = await fetch(`${baseUrl}/v1/chat/completions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: req.model,
+            messages: req.messages,
+            temperature: req.temperature ?? 0.4,
+            stream: true,
+          }),
+          signal: controller.signal,
+        });
+        if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let full = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() ?? "";
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith("data:")) continue;
+            const payload = trimmed.slice(5).trim();
+            if (payload === "[DONE]") continue;
+            try {
+              const json = JSON.parse(payload) as {
+                choices?: { delta?: { content?: string } }[];
+              };
+              const chunk = json.choices?.[0]?.delta?.content ?? "";
+              if (chunk) {
+                full += chunk;
+                onToken(full);
+              }
+            } catch {
+              /* ignore partial chunk */
+            }
+          }
+        }
+        return full;
+      } catch (err) {
+        if (req.signal?.aborted) throw err;
+        // Fallback through Rust loopback proxy when CORS blocks direct streaming fetch.
+        const full = await this.chat(req, timeoutMs);
+        onToken(full);
+        return full;
+      } finally {
+        window.clearTimeout(timer);
+        req.signal?.removeEventListener("abort", onExternalAbort);
+      }
+    },
   };
 }
 
@@ -169,17 +288,47 @@ export async function detectActiveLocalProvider(preferredModel?: string): Promis
   model: string;
 } | null> {
   const candidates = [createLMStudioProvider(), createOllamaProvider()];
-  for (const provider of candidates) {
-    const health = await provider.checkHealth(2000);
-    if (!health.online) continue;
-    const models = await provider.listModels(3000).catch(() => []);
-    const chatModels = models.filter((m) => !m.id.toLowerCase().includes("embedding"));
-    const pool = chatModels.length > 0 ? chatModels : models;
-    const matched = preferredModel ? pool.find((m) => m.id === preferredModel) : undefined;
-    const chosen = matched?.id ?? pool[0]?.id ?? preferredModel;
-    if (chosen) {
-      return { provider, model: chosen };
+  const probed = await Promise.all(
+    candidates.map(async (provider) => {
+      const health = await provider.checkHealth(2000);
+      if (!health.online) return null;
+      const models = await provider.listModels(3000).catch(() => []);
+      const chatModels = models.filter((m) => !m.id.toLowerCase().includes("embedding"));
+      const pool = chatModels.length > 0 ? chatModels : models;
+      return { provider, pool };
+    }),
+  );
+  const online = probed.filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+  // First pass: exact match for user's selected model across ALL online providers
+  if (preferredModel) {
+    for (const entry of online) {
+      if (entry.pool.some((m) => m.id === preferredModel)) {
+        return { provider: entry.provider, model: preferredModel };
+      }
     }
   }
-  return null;
+  // Fallback: first available chat model from the first online provider
+  const first = online[0];
+  if (!first) return null;
+  const chosen = first.pool[0]?.id ?? preferredModel;
+  return chosen ? { provider: first.provider, model: chosen } : null;
+}
+
+export async function diagnoseLocalAI(): Promise<
+  | { status: "ready"; provider: ProviderKind; models: LocalModel[] }
+  | { status: "no_model"; provider: ProviderKind }
+  | { status: "offline" }
+> {
+  const candidates = [createLMStudioProvider(), createOllamaProvider()];
+  for (const provider of candidates) {
+    const health = await provider.checkHealth(1800);
+    if (!health.online) continue;
+    const models = await provider.listModels(2500).catch(() => []);
+    const chatModels = models.filter((m) => !m.id.toLowerCase().includes("embedding"));
+    if (chatModels.length > 0) {
+      return { status: "ready", provider: provider.kind, models: chatModels };
+    }
+    return { status: "no_model", provider: provider.kind };
+  }
+  return { status: "offline" };
 }

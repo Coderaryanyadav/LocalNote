@@ -124,7 +124,7 @@ impl Database {
     fn init_conn(conn: Connection) -> AppResult<Self> {
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.pragma_update(None, "busy_timeout", 5000)?;
-        let _ = conn.pragma_update(None, "journal_mode", "WAL");
+        let _ = conn.pragma_update_and_check(None, "journal_mode", "WAL", |_| Ok(()));
         let db = Self {
             conn: Arc::new(Mutex::new(conn)),
         };
@@ -191,7 +191,7 @@ impl Database {
 
     pub fn list_workspaces(&self) -> AppResult<Vec<Workspace>> {
         let conn = self.conn.lock().expect("db mutex poisoned");
-        let mut stmt = conn.prepare("SELECT id, name, root_path FROM workspaces ORDER BY name")?;
+        let mut stmt = conn.prepare("SELECT id, name, root_path FROM workspaces ORDER BY name COLLATE NOCASE")?;
         let rows = stmt.query_map([], |r| {
             Ok(Workspace {
                 id: r.get(0)?,
@@ -217,7 +217,7 @@ impl Database {
     pub fn list_folders(&self, workspace_id: &str) -> AppResult<Vec<Folder>> {
         let conn = self.conn.lock().expect("db mutex poisoned");
         let mut stmt = conn.prepare(
-            "SELECT id, workspace_id, parent_id, name FROM folders WHERE workspace_id = ?1 ORDER BY name",
+            "SELECT id, workspace_id, parent_id, name FROM folders WHERE workspace_id = ?1 ORDER BY name COLLATE NOCASE",
         )?;
         let rows = stmt.query_map(params![workspace_id], |r| {
             Ok(Folder {
@@ -263,6 +263,33 @@ impl Database {
         rows.collect::<Result<Vec<_>, _>>().map_err(AppError::from)
     }
 
+    pub fn update_project(&self, p: &Project) -> AppResult<()> {
+        if p.name.trim().is_empty() {
+            return Err(AppError::Validation("project name is required".into()));
+        }
+        if !(0..=100).contains(&p.progress) {
+            return Err(AppError::Validation("progress must be between 0 and 100".into()));
+        }
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        let affected = conn.execute(
+            "UPDATE projects SET name = ?2, description = ?3, status = ?4, progress = ?5, updated_at = datetime('now') WHERE id = ?1",
+            params![p.id, p.name.trim(), p.description, p.status, p.progress],
+        )?;
+        if affected == 0 {
+            return Err(AppError::NotFound(format!("project {}", p.id)));
+        }
+        Ok(())
+    }
+
+    pub fn delete_project(&self, id: &str) -> AppResult<()> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        let affected = conn.execute("DELETE FROM projects WHERE id = ?1", params![id])?;
+        if affected == 0 {
+            return Err(AppError::NotFound(format!("project {id}")));
+        }
+        Ok(())
+    }
+
     pub fn list_documents(&self, workspace_id: &str) -> AppResult<Vec<DocumentMeta>> {
         let conn = self.conn.lock().expect("db mutex poisoned");
         let mut stmt = conn.prepare(
@@ -294,6 +321,7 @@ impl Database {
             "INSERT INTO documents (id, workspace_id, folder_id, project_id, title, kind, content_path, is_private, starred)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
              ON CONFLICT(id) DO UPDATE SET
+               workspace_id = excluded.workspace_id,
                title = excluded.title,
                folder_id = excluded.folder_id,
                project_id = excluded.project_id,
@@ -421,9 +449,9 @@ mod tests {
     #[test]
     fn initializes_and_migrates_idempotently() {
         let db = Database::open_in_memory().unwrap();
-        assert_eq!(db.schema_version().unwrap(), 3);
+        assert_eq!(db.schema_version().unwrap(), 4);
         db.run_migrations().unwrap();
-        assert_eq!(db.schema_version().unwrap(), 3);
+        assert_eq!(db.schema_version().unwrap(), 4);
     }
 
     #[test]

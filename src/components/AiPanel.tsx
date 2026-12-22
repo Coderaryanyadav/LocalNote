@@ -5,19 +5,37 @@ import {
   Cpu,
   FileText,
   History,
-  Info,
   ListChecks,
   PanelRight,
   Plus,
   Send,
   Sparkles,
+  Square,
 } from "lucide-react";
-import {
-  SAMPLE_SUGGESTIONS,
-  type Conversation,
-  type ModelOption,
-  type SourceRef,
-} from "../data/sample";
+import type {
+  Conversation,
+  ModelOption,
+  SourceRef,
+  SuggestedAction,
+} from "../types/models";
+
+const QUICK_PROMPTS: SuggestedAction[] = [
+  {
+    id: "summarize",
+    label: "Summarize this note",
+    prompt: "Summarize the active note and list its key points.",
+  },
+  {
+    id: "due-today",
+    label: "Tasks due today",
+    prompt: "Which tasks are due today or overdue?",
+  },
+  {
+    id: "related",
+    label: "Find related notes",
+    prompt: "Find notes that relate to the active document.",
+  },
+];
 import { Tooltip } from "./Tooltip";
 import { useDismiss } from "../lib/hooks";
 
@@ -32,6 +50,12 @@ interface AiPanelProps {
   onNewConversation: () => void;
   onSendMessage: (text: string) => void;
   activeDocTitle: string;
+  aiOnline?: boolean;
+  aiLoading?: boolean;
+  aiGenerating?: boolean;
+  onStopGeneration?: () => void;
+  onUndoAiEdit?: (docId: string, previousContent: string, messageId: string) => void;
+  onStartLmStudio?: () => void;
   onOpenDoc: (id: string) => void;
   onClose: () => void;
   onToast: (message: string) => void;
@@ -46,7 +70,7 @@ function SourceChip({
   onOpenDoc: (id: string) => void;
   onToast: (message: string) => void;
 }) {
-  const label = source.docId ? `Open source: ${source.title}` : `Sample task source: ${source.title}`;
+  const label = source.docId ? `Open source: ${source.title}` : `Task source: ${source.title}`;
   return (
     <Tooltip label={label} side="top">
       <button
@@ -58,7 +82,7 @@ function SourceChip({
             onOpenDoc(source.docId);
             onToast(`Opened source: ${source.title}`);
           } else {
-            onToast(`Task source: ${source.title} (sample data)`);
+            onToast(`Task source: ${source.title}`);
           }
         }}
       >
@@ -80,6 +104,12 @@ export function AiPanel({
   onNewConversation,
   onSendMessage,
   activeDocTitle,
+  aiOnline = false,
+  aiLoading = false,
+  aiGenerating = false,
+  onStopGeneration,
+  onUndoAiEdit,
+  onStartLmStudio,
   onOpenDoc,
   onClose,
   onToast,
@@ -93,14 +123,23 @@ export function AiPanel({
   const modelRef = useDismiss(modelMenuOpen, () => setModelMenuOpen(false));
   const historyRef = useDismiss(historyMenuOpen, () => setHistoryMenuOpen(false));
 
-  const model = models.find((m) => m.id === selectedModelId) ?? models[0];
+  const model =
+    models.find((m) => m.id === selectedModelId) ??
+    models[0] ?? {
+      id: "",
+      label: "No local model",
+      meta: "Offline",
+    };
   const conversation =
     conversations.find((c) => c.id === activeConversationId) ?? conversations[0];
+
+  const lastMsgContent =
+    conversation?.messages[conversation.messages.length - 1]?.content ?? "";
 
   useEffect(() => {
     const el = messagesRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [conversation?.id, conversation?.messages.length]);
+  }, [conversation?.id, conversation?.messages.length, lastMsgContent]);
 
   function send() {
     const text = input.trim();
@@ -128,11 +167,6 @@ export function AiPanel({
           <Sparkles size={15} />
           AI Assistant
         </span>
-        <Tooltip label="Sample data only. No AI engine is connected.">
-          <span className="ln-badge ln-badge--warning" data-testid="ai-sample-badge">
-            Preview
-          </span>
-        </Tooltip>
         <span className="spacer" />
         <Tooltip label="Collapse AI panel" shortcut="⌘J">
           <button
@@ -146,11 +180,6 @@ export function AiPanel({
           </button>
         </Tooltip>
       </header>
-
-      <div className="ai-demo-note" role="note">
-        <Info size={12} />
-        <span>Preview data · AI engine not connected in this phase</span>
-      </div>
 
       <div className="ai-selectors">
         <div className="ai-selector-row">
@@ -172,31 +201,37 @@ export function AiPanel({
             </button>
             {modelMenuOpen ? (
               <div className="ln-menu popover popover-left popover-wide" role="menu" aria-label="Models">
-                <div className="ln-menu-label">Local models (sample)</div>
-                {models.map((option) => {
-                  const active = option.id === model.id;
-                  return (
-                    <button
-                      key={option.id}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={active}
-                      className="ln-menu-item"
-                      data-testid={`model-${option.id}`}
-                      onClick={() => {
-                        onSelectModel(option.id);
-                        setModelMenuOpen(false);
-                      }}
-                    >
-                      <Cpu size={15} />
-                      <span className="menu-item-text">
-                        <span className="menu-item-title">{option.label}</span>
-                        <span className="menu-item-desc">{option.meta}</span>
-                      </span>
-                      {active ? <Check size={15} className="menu-check" /> : null}
-                    </button>
-                  );
-                })}
+                <div className="ln-menu-label">Local models</div>
+                {models.length === 0 ? (
+                  <div className="ln-stat-label" style={{ padding: "8px 10px" }}>
+                    No local runtime connected. Start Ollama or LM Studio and check AI Lab.
+                  </div>
+                ) : (
+                  models.map((option) => {
+                    const active = option.id === model.id;
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={active}
+                        className="ln-menu-item"
+                        data-testid={`model-${option.id}`}
+                        onClick={() => {
+                          onSelectModel(option.id);
+                          setModelMenuOpen(false);
+                        }}
+                      >
+                        <Cpu size={15} />
+                        <span className="menu-item-text">
+                          <span className="menu-item-title">{option.label}</span>
+                          <span className="menu-item-desc">{option.meta}</span>
+                        </span>
+                        {active ? <Check size={15} className="menu-check" /> : null}
+                      </button>
+                    );
+                  })
+                )}
               </div>
             ) : null}
           </div>
@@ -224,7 +259,7 @@ export function AiPanel({
                 role="menu"
                 aria-label="Conversation history"
               >
-                <div className="ln-menu-label">Conversation history (sample)</div>
+                <div className="ln-menu-label">Conversation history</div>
                 {conversations.map((item) => {
                   const active = item.id === conversation?.id;
                   return (
@@ -281,14 +316,51 @@ export function AiPanel({
 
       <div className="ai-context-card" data-testid="context-status">
         <div className="ai-context-top">
-          <span className="status-dot status-dot--success" />
-          <span>Context synced</span>
-          <span className="ln-badge">Preview</span>
+          <span
+            className="status-dot"
+            style={{
+              background: aiLoading
+                ? "#d97706"
+                : aiOnline
+                  ? "#16a34a"
+                  : "var(--ln-color-text-tertiary)",
+            }}
+          />
+          <span>
+            {aiLoading
+              ? "Loading local model…"
+              : aiOnline
+                ? "Model ready"
+                : "Local AI offline"}
+          </span>
+          {!aiOnline && onStartLmStudio ? (
+            <button
+              type="button"
+              className="ln-btn ln-btn--primary ln-btn--sm"
+              disabled={aiLoading}
+              style={{ height: 22, fontSize: 10, padding: "0 8px", marginLeft: "auto" }}
+              onClick={onStartLmStudio}
+            >
+              {aiLoading ? "Loading…" : "Load model"}
+            </button>
+          ) : (
+            <span
+              className="ln-badge"
+              style={{
+                marginLeft: "auto",
+                background: "rgba(22, 163, 74, 0.14)",
+                color: "#15803d",
+                borderColor: "rgba(22, 163, 74, 0.45)",
+              }}
+            >
+              ● Ready
+            </span>
+          )}
         </div>
         <div className="ai-context-detail">
           <FileText size={12} />
           <span>
-            {activeDocTitle || "No active document"} · Thesis · 2 tasks due
+            {activeDocTitle || "No active document"}
           </span>
         </div>
       </div>
@@ -303,10 +375,28 @@ export function AiPanel({
             <div key={message.id} className="ai-msg-assistant">
               <div className="ai-msg-head">
                 <Sparkles size={12} />
-                <span>Assistant preview</span>
+                <span>{aiOnline ? "Local Assistant" : "Assistant"}</span>
                 {message.isPreview ? <span className="ln-badge">Sample</span> : null}
               </div>
               <p className="ai-msg-text">{message.content}</p>
+              {message.undoEdit && onUndoAiEdit ? (
+                <div style={{ marginTop: 6 }}>
+                  <button
+                    type="button"
+                    className="ln-btn ln-btn--secondary ln-btn--sm"
+                    style={{ height: 24, fontSize: 11 }}
+                    onClick={() =>
+                      onUndoAiEdit(
+                        message.undoEdit!.docId,
+                        message.undoEdit!.previousContent,
+                        message.id,
+                      )
+                    }
+                  >
+                    Undo AI edit to “{message.undoEdit.docTitle}”
+                  </button>
+                </div>
+              ) : null}
               {message.sources && message.sources.length > 0 ? (
                 <div className="ai-sources">
                   <span className="ai-sources-label">Sources</span>
@@ -330,7 +420,7 @@ export function AiPanel({
       <div className="ai-suggestions">
         <div className="ai-suggest-label">Suggested actions</div>
         <div className="ai-suggest-list">
-          {SAMPLE_SUGGESTIONS.map((action) => (
+          {QUICK_PROMPTS.map((action) => (
             <button
               key={action.id}
               type="button"
@@ -357,19 +447,36 @@ export function AiPanel({
           onKeyDown={handleComposerKeyDown}
         />
         <div className="ai-composer-foot">
-          <span className="ai-composer-hint">Preview only · Enter to send</span>
-          <Tooltip label="Send message" side="top">
-            <button
-              type="button"
-              className="ln-btn ln-btn--primary ln-btn--icon ln-btn--sm"
-              aria-label="Send message"
-              data-testid="ai-send"
-              disabled={input.trim() === ""}
-              onClick={send}
-            >
-              <Send size={14} />
-            </button>
-          </Tooltip>
+          <span className="ai-composer-hint">
+            {aiGenerating ? "Streaming locally…" : "Local AI · Enter to send"}
+          </span>
+          {aiGenerating && onStopGeneration ? (
+            <Tooltip label="Stop generating" side="top">
+              <button
+                type="button"
+                className="ln-btn ln-btn--secondary ln-btn--sm"
+                aria-label="Stop generating"
+                style={{ gap: 4, height: 26, color: "#dc2626", borderColor: "rgba(220, 38, 38, 0.4)" }}
+                onClick={onStopGeneration}
+              >
+                <Square size={11} fill="currentColor" />
+                Stop
+              </button>
+            </Tooltip>
+          ) : (
+            <Tooltip label="Send message" side="top">
+              <button
+                type="button"
+                className="ln-btn ln-btn--primary ln-btn--icon ln-btn--sm"
+                aria-label="Send message"
+                data-testid="ai-send"
+                disabled={input.trim() === ""}
+                onClick={send}
+              >
+                <Send size={14} />
+              </button>
+            </Tooltip>
+          )}
         </div>
       </div>
     </aside>

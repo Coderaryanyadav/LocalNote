@@ -18,13 +18,14 @@ pub struct WorkspaceService<'a> {
 
 impl<'a> WorkspaceService<'a> {
     pub fn create(&self, id: &str, name: &str, root_path: &Path) -> AppResult<Workspace> {
-        fs::create_dir_all(root_path)?;
+        let trimmed = root_path.to_string_lossy().trim().to_string();
         let ws = Workspace {
             id: id.to_string(),
             name: name.to_string(),
-            root_path: root_path.to_string_lossy().to_string(),
+            root_path: trimmed.clone(),
         };
         self.db.create_workspace(&ws)?;
+        fs::create_dir_all(Path::new(&trimmed))?;
         Ok(ws)
     }
 
@@ -58,8 +59,8 @@ impl<'a> WorkspaceService<'a> {
         markdown: &str,
     ) -> AppResult<DocumentMeta> {
         let target = resolve_safe_path(vault_root, Path::new(&meta.content_path))?;
-        atomic_write(&target, markdown)?;
         self.db.upsert_document(meta)?;
+        atomic_write(&target, markdown)?;
         let _ = self.db.with_conn(|conn| {
             crate::versioning::record_revision(conn, &meta.id, markdown, "create")
         })?;
@@ -128,11 +129,15 @@ impl<'a> WorkspaceService<'a> {
         } else {
             String::new()
         };
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
         self.db.with_conn(|conn| {
             crate::versioning::record_deleted_document(
                 conn,
                 &crate::versioning::DeletedDocumentRecord {
-                    id: format!("del-{id}-{}", std::process::id()),
+                    id: format!("del-{id}-{}-{nanos}", std::process::id()),
                     doc_id: meta.id.clone(),
                     title: meta.title.clone(),
                     original_path: meta.content_path.clone(),
@@ -141,6 +146,16 @@ impl<'a> WorkspaceService<'a> {
             )
         })?;
         self.db.delete_document(id)?;
+        // Purge full-text revisions when deleting a private note so sensitive history is not retained.
+        if meta.is_private {
+            let _ = self.db.with_conn(|conn| {
+                conn.execute(
+                    "DELETE FROM document_revisions WHERE doc_id = ?1",
+                    rusqlite::params![id],
+                )
+                .map_err(AppError::from)
+            })?;
+        }
         if target.exists() {
             fs::remove_file(&target)?;
         }

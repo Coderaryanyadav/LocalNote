@@ -61,8 +61,18 @@ export interface BackendTaskRecord {
   project_id: string | null;
   doc_id: string | null;
   title: string;
+  description?: string;
   priority: "high" | "medium" | "low";
   due_date: string | null;
+  start_time?: string | null;
+  end_time?: string | null;
+  all_day?: boolean;
+  assignee?: string;
+  category?: string;
+  status?: string;
+  reminder?: string | null;
+  recurrence?: string;
+  attachments?: string;
   done: boolean;
 }
 
@@ -90,10 +100,23 @@ export interface BackendProject {
   progress: number;
 }
 
+export interface HardwareInfo {
+  ram_gb: number;
+  cpu_cores: number;
+  arch: string;
+  tier: "low" | "mid" | "high";
+  recommended_context: number;
+  recommended_models: string[];
+}
+
 export const backend = {
   healthCheck: () => invokeReal<HealthResponse>("health_check"),
   dbInfo: () => invokeReal<DbInfoResponse>("db_info"),
   dbIntegrityCheck: () => invokeReal<string>("db_integrity_check"),
+  getHardwareInfo: () => invokeReal<HardwareInfo>("get_hardware_info"),
+  startLmStudioServer: () => invokeReal<string>("start_lm_studio_server"),
+  getSetting: (key: string) => invokeReal<string | null>("get_setting", { key }),
+  setSetting: (key: string, value: string) => invokeReal<void>("set_setting", { key, value }),
   listWorkspaces: () => invokeReal<BackendWorkspace[]>("list_workspaces"),
   createWorkspace: (id: string, name: string, rootPath: string) =>
     invokeReal<BackendWorkspace>("create_workspace", { id, name, rootPath }),
@@ -105,14 +128,39 @@ export const backend = {
     invokeReal<BackendProject[]>("list_projects", { workspaceId }),
   createProject: (project: BackendProject) =>
     invokeReal<BackendProject>("create_project", { project }),
+  updateProject: (project: BackendProject) =>
+    invokeReal<BackendProject>("update_project", { project }),
+  deleteProject: (id: string) =>
+    invokeReal<void>("delete_project", { id }),
   listDocuments: (workspaceId: string) =>
     invokeReal<BackendDocumentMeta[]>("list_documents", { workspaceId }),
   createDocument: (meta: BackendDocumentMeta, markdown: string) =>
     invokeReal<BackendDocumentMeta>("create_document", { meta, markdown }),
   readDocument: (id: string) =>
     invokeReal<[BackendDocumentMeta, string]>("read_document", { id }),
+  readVaultFileBytes: (id: string) =>
+    invokeReal<[BackendDocumentMeta, number[]]>("read_vault_file_bytes", { id }),
   updateDocument: (id: string, markdown: string) =>
     invokeReal<BackendDocumentMeta>("update_document", { id, markdown }),
+  updateDocumentMeta: (
+    id: string,
+    patch: {
+      title?: string;
+      isPrivate?: boolean;
+      starred?: boolean;
+      folderId?: string | null;
+      projectId?: string | null;
+    },
+  ) =>
+    invokeReal<BackendDocumentMeta>("update_document_meta", {
+      id,
+      title: patch.title ?? null,
+      isPrivate: patch.isPrivate ?? null,
+      starred: patch.starred ?? null,
+      folderId: patch.folderId ?? null,
+      projectId: patch.projectId ?? null,
+      clearProject: patch.projectId === null ? true : null,
+    }),
   deleteDocument: (id: string) =>
     invokeReal<void>("delete_document", { id }),
   checkSyncStatus: (id: string, expectedContent: string) =>
@@ -121,6 +169,10 @@ export const backend = {
     invokeReal<BackendTaskRecord[]>("list_tasks", { workspaceId }),
   createTask: (task: BackendTaskRecord) =>
     invokeReal<void>("create_task", { task }),
+  updateTask: (task: BackendTaskRecord) =>
+    invokeReal<void>("update_task", { task }),
+  deleteTask: (id: string) =>
+    invokeReal<void>("delete_task", { id }),
   toggleTask: (id: string) =>
     invokeReal<boolean>("toggle_task", { id }),
   listEvents: (workspaceId: string) =>
@@ -133,6 +185,16 @@ export const backend = {
     invokeReal<string>("restore_revision", { docId, targetRev, currentContent }),
   backupDatabase: (destPath: string) =>
     invokeReal<void>("backup_database", { destPath }),
+  rebuildVaultIndex: (workspaceId: string) =>
+    invokeReal<{ folders_indexed: number; docs_indexed: number; skipped_hidden: number }>(
+      "rebuild_vault_index",
+      { workspaceId },
+    ),
+  pickFolder: () => invokeReal<string | null>("pick_folder"),
+  openVaultFolder: (path: string, name: string) =>
+    invokeReal<
+      [BackendWorkspace, { folders_indexed: number; docs_indexed: number; skipped_hidden: number }]
+    >("open_vault_folder", { path, name }),
   importMarkdownFolder: (sourceDir: string, workspaceId: string) =>
     invokeReal<{ imported: string[]; skipped_duplicates: string[]; unsupported: string[] }>(
       "import_markdown_folder",

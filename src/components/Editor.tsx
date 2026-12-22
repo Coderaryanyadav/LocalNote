@@ -8,17 +8,21 @@ import {
   FileText,
   Folder as FolderIcon,
   Italic,
+  Layers,
   Link2,
   List,
   ListOrdered,
   Loader2,
   Lock,
+  Mic,
   Quote,
+  Square,
   StickyNote,
   Table,
+  Unlock,
   X,
 } from "lucide-react";
-import type { Doc, Folder } from "../data/sample";
+import type { Doc, Folder } from "../types/models";
 import { Tooltip } from "./Tooltip";
 import { MarkdownPreview } from "./MarkdownPreview";
 
@@ -32,7 +36,10 @@ interface EditorProps {
   onOpenDoc: (id: string) => void;
   onCloseTab: (id: string) => void;
   onCreateDoc: () => void;
+  onCreateDocWithTitle?: (title: string) => void;
   onChangeDoc: (id: string, patch: Partial<Doc>) => void;
+  onTogglePrivacy?: (id: string) => void;
+  onCreateFlashcard?: (deck: string, front: string, back: string, sourceDocId?: string) => void;
 }
 
 type ViewMode = "edit" | "preview";
@@ -56,11 +63,235 @@ export function Editor({
   onOpenDoc,
   onCloseTab,
   onCreateDoc,
+  onCreateDocWithTitle,
   onChangeDoc,
+  onTogglePrivacy,
+  onCreateFlashcard,
 }: EditorProps) {
   const [viewMode, setViewMode] = useState<ViewMode>("edit");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const pendingSelection = useRef<{ start: number; end: number } | null>(null);
+  const [wikiSuggest, setWikiSuggest] = useState<{
+    query: string;
+    start: number;
+    end: number;
+  } | null>(null);
+
+  // Inline voice recording & live transcription state
+  const [isRecording, setIsRecording] = useState(false);
+  const [recSeconds, setRecSeconds] = useState(0);
+  const [liveTranscript, setLiveTranscript] = useState("");
+  const [speechSupported, setSpeechSupported] = useState(true);
+  const [voiceClip, setVoiceClip] = useState<{ url: string; duration: string; docId: string } | null>(null);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const recognitionRef = useRef<any>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const finalTranscriptRef = useRef("");
+  const interimTranscriptRef = useRef("");
+  const recTimerRef = useRef<number | null>(null);
+  const recSecondsRef = useRef(0);
+  const insertOnStopRef = useRef(true);
+  const recDocIdRef = useRef<string | null>(null);
+
+  function fmtDuration(sec: number) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}:${String(s).padStart(2, "0")}`;
+  }
+
+  function cleanupVoiceStreams() {
+    if (recTimerRef.current !== null) {
+      window.clearInterval(recTimerRef.current);
+      recTimerRef.current = null;
+    }
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // ignore
+    }
+    recognitionRef.current = null;
+    mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
+    mediaStreamRef.current = null;
+  }
+
+  useEffect(() => {
+    return () => {
+      insertOnStopRef.current = false;
+      cleanupVoiceStreams();
+      if (voiceClip?.url) URL.revokeObjectURL(voiceClip.url);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function startVoiceNote() {
+    if (!activeDoc || isRecording) return;
+    setVoiceError(null);
+    finalTranscriptRef.current = "";
+    interimTranscriptRef.current = "";
+    setLiveTranscript("");
+    setRecSeconds(0);
+    recSecondsRef.current = 0;
+    insertOnStopRef.current = true;
+    recDocIdRef.current = activeDoc.id;
+
+    const SpeechRecognitionCtor =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    let startedSpeech = false;
+    if (SpeechRecognitionCtor) {
+      try {
+        const rec = new SpeechRecognitionCtor();
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.lang = navigator.language || "en-US";
+        rec.onresult = (event: any) => {
+          let finals = "";
+          let interim = "";
+          for (let i = 0; i < event.results.length; i++) {
+            const res = event.results[i];
+            if (res.isFinal) finals += res[0].transcript + " ";
+            else interim += res[0].transcript;
+          }
+          finalTranscriptRef.current = finals.trim();
+          interimTranscriptRef.current = interim.trim();
+          setLiveTranscript(`${finals}${interim}`.trim());
+        };
+        rec.onerror = (ev: any) => {
+          if (ev?.error === "not-allowed" || ev?.error === "service-not-allowed") {
+            setSpeechSupported(false);
+          }
+        };
+        rec.start();
+        recognitionRef.current = rec;
+        startedSpeech = true;
+        setSpeechSupported(true);
+      } catch {
+        setSpeechSupported(false);
+      }
+    } else {
+      setSpeechSupported(false);
+    }
+
+    const finishInsert = (audioBlob?: Blob) => {
+      const shouldInsert = insertOnStopRef.current;
+      const targetDocId = recDocIdRef.current;
+      const dur = fmtDuration(recSecondsRef.current);
+      const text = `${finalTranscriptRef.current} ${interimTranscriptRef.current}`.trim();
+
+      if (shouldInsert && targetDocId) {
+        if (audioBlob && audioBlob.size > 0) {
+          const url = URL.createObjectURL(audioBlob);
+          setVoiceClip((prev) => {
+            if (prev?.url) URL.revokeObjectURL(prev.url);
+            return { url, duration: dur, docId: targetDocId };
+          });
+        }
+        if (text) {
+          const stamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+          const block = `\n> **Voice note (${stamp} · ${dur})**\n> ${text}\n`;
+          const el = textareaRef.current;
+          const current = docs.find((d) => d.id === targetDocId)?.content ?? content;
+          if (el && targetDocId === activeDoc?.id && viewMode === "edit") {
+            const pos = el.selectionEnd ?? current.length;
+            const next = current.slice(0, pos) + block + current.slice(pos);
+            commit(next, { start: pos + block.length, end: pos + block.length });
+          } else {
+            onChangeDoc(targetDocId, { content: current + block });
+          }
+        } else if (!audioBlob || audioBlob.size === 0) {
+          setVoiceError("No speech detected. Check your microphone permission and try again.");
+        } else {
+          setVoiceError(
+            "Audio recorded, but live speech-to-text isn't available in this WebView. You can play it back below.",
+          );
+        }
+      }
+      setIsRecording(false);
+      setLiveTranscript("");
+    };
+
+    if (navigator.mediaDevices?.getUserMedia) {
+      navigator.mediaDevices
+        .getUserMedia({ audio: true })
+        .then((stream) => {
+          mediaStreamRef.current = stream;
+          chunksRef.current = [];
+          let recorder: MediaRecorder;
+          try {
+            recorder = new MediaRecorder(stream);
+          } catch {
+            stream.getTracks().forEach((t) => t.stop());
+            mediaStreamRef.current = null;
+            if (!startedSpeech) {
+              setVoiceError("Could not start audio recorder on this device.");
+              return;
+            }
+            setIsRecording(true);
+            recTimerRef.current = window.setInterval(() => {
+              recSecondsRef.current += 1;
+              setRecSeconds(recSecondsRef.current);
+            }, 1000);
+            return;
+          }
+          recorder.ondataavailable = (ev) => {
+            if (ev.data.size > 0) chunksRef.current.push(ev.data);
+          };
+          recorder.onstop = () => {
+            const mime = recorder.mimeType || "audio/webm";
+            const blob = new Blob(chunksRef.current, { type: mime });
+            cleanupVoiceStreams();
+            finishInsert(blob);
+          };
+          mediaRecorderRef.current = recorder;
+          recorder.start();
+          setIsRecording(true);
+          recTimerRef.current = window.setInterval(() => {
+            recSecondsRef.current += 1;
+            setRecSeconds(recSecondsRef.current);
+          }, 1000);
+        })
+        .catch(() => {
+          if (!startedSpeech) {
+            setVoiceError("Microphone access denied. Allow microphone access to record voice notes.");
+            return;
+          }
+          setIsRecording(true);
+          recTimerRef.current = window.setInterval(() => {
+            recSecondsRef.current += 1;
+            setRecSeconds(recSecondsRef.current);
+          }, 1000);
+        });
+    } else if (startedSpeech) {
+      setIsRecording(true);
+      recTimerRef.current = window.setInterval(() => {
+        recSecondsRef.current += 1;
+        setRecSeconds(recSecondsRef.current);
+      }, 1000);
+    } else {
+      setVoiceError("Voice recording is not supported in this runtime.");
+    }
+  }
+
+  function stopVoiceNote(insert: boolean) {
+    insertOnStopRef.current = insert;
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+      mediaRecorderRef.current = null;
+      return;
+    }
+    const text = `${finalTranscriptRef.current} ${interimTranscriptRef.current}`.trim();
+    const targetDocId = recDocIdRef.current;
+    const dur = fmtDuration(recSecondsRef.current);
+    cleanupVoiceStreams();
+    if (insert && targetDocId && text) {
+      const stamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const block = `\n> **Voice note (${stamp} · ${dur})**\n> ${text}\n`;
+      const current = docs.find((d) => d.id === targetDocId)?.content ?? content;
+      onChangeDoc(targetDocId, { content: current + block });
+    }
+    setIsRecording(false);
+    setLiveTranscript("");
+  }
 
   const content = activeDoc?.content ?? "";
   const words = content.trim() === "" ? 0 : content.trim().split(/\s+/).length;
@@ -368,6 +599,50 @@ export function Editor({
               </button>
             </Tooltip>
 
+            <span className="toolbar-divider" />
+
+            <Tooltip label={isRecording ? "Stop & insert voice note" : "Record & transcribe voice note"}>
+              <button
+                type="button"
+                className={`ln-btn ln-btn--sm${isRecording ? " ln-btn--primary" : " ln-btn--ghost"}`}
+                aria-label={isRecording ? "Stop and insert voice note" : "Record voice note"}
+                data-testid="editor-voice-btn"
+                style={isRecording ? { background: "#dc2626", borderColor: "#dc2626", color: "#fff", gap: 5 } : { gap: 5 }}
+                onClick={() => (isRecording ? stopVoiceNote(true) : startVoiceNote())}
+              >
+                {isRecording ? <Square size={12} fill="currentColor" /> : <Mic size={14} />}
+                <span>{isRecording ? fmtDuration(recSeconds) : "Voice"}</span>
+              </button>
+            </Tooltip>
+
+            {onCreateFlashcard ? (
+              <Tooltip label="Turn selected text into an FSRS flashcard">
+                <button
+                  type="button"
+                  className="ln-btn ln-btn--ghost ln-btn--sm"
+                  aria-label="Create flashcard from selection"
+                  style={{ gap: 5 }}
+                  onClick={() => {
+                    const el = textareaRef.current;
+                    let selected = "";
+                    if (el && el.selectionEnd > el.selectionStart) {
+                      selected = content.slice(el.selectionStart, el.selectionEnd).trim();
+                    } else if (content.trim()) {
+                      const lines = content.split("\n").map((l) => l.trim()).filter(Boolean);
+                      selected = lines[lines.length - 1] ?? "";
+                    }
+                    if (!selected) return;
+                    const front = window.prompt("Flashcard question (front):", `Explain: ${selected.slice(0, 80)}`);
+                    if (!front?.trim()) return;
+                    onCreateFlashcard(folderName, front.trim(), selected, activeDoc.id);
+                  }}
+                >
+                  <Layers size={13} />
+                  <span>+ Card</span>
+                </button>
+              </Tooltip>
+            ) : null}
+
             <span className="toolbar-spacer" />
 
             <div className="ln-btn-group" role="group" aria-label="Editor view">
@@ -392,6 +667,103 @@ export function Editor({
             </div>
           </div>
 
+          {isRecording ? (
+            <div
+              role="status"
+              aria-live="polite"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                padding: "8px 16px",
+                background: "rgba(220, 38, 38, 0.08)",
+                borderBottom: "1px solid rgba(220, 38, 38, 0.25)",
+                fontSize: 12,
+              }}
+            >
+              <span
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: "50%",
+                  background: "#dc2626",
+                  flex: "none",
+                }}
+              />
+              <strong style={{ color: "#dc2626", flex: "none" }}>
+                Recording · {fmtDuration(recSeconds)}
+              </strong>
+              <span
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  color: "var(--ln-color-text-secondary)",
+                }}
+              >
+                {liveTranscript ||
+                  (speechSupported
+                    ? "Listening… speak to transcribe directly into this note"
+                    : "Recording audio clip (live transcription unavailable in this WebView)")}
+              </span>
+              <button
+                type="button"
+                className="ln-btn ln-btn--ghost ln-btn--sm"
+                onClick={() => stopVoiceNote(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="ln-btn ln-btn--primary ln-btn--sm"
+                onClick={() => stopVoiceNote(true)}
+              >
+                Stop &amp; insert
+              </button>
+            </div>
+          ) : null}
+
+          {!isRecording && (voiceError || (voiceClip && voiceClip.docId === activeDoc.id)) ? (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                padding: "6px 16px",
+                background: "var(--ln-color-surface-sunken)",
+                borderBottom: "1px solid var(--ln-color-border-subtle)",
+                fontSize: 12,
+              }}
+            >
+              {voiceClip && voiceClip.docId === activeDoc.id ? (
+                <>
+                  <Mic size={13} style={{ color: "var(--ln-color-text-tertiary)", flex: "none" }} />
+                  <span style={{ color: "var(--ln-color-text-secondary)", flex: "none" }}>
+                    Voice clip ({voiceClip.duration})
+                  </span>
+                  <audio controls src={voiceClip.url} style={{ height: 28, flex: 1, minWidth: 160 }} />
+                </>
+              ) : null}
+              {voiceError ? (
+                <span style={{ color: "var(--ln-color-text-secondary)", flex: 1 }}>{voiceError}</span>
+              ) : null}
+              <button
+                type="button"
+                className="ln-btn ln-btn--ghost ln-btn--icon ln-btn--sm"
+                aria-label="Dismiss voice bar"
+                onClick={() => {
+                  setVoiceError(null);
+                  if (voiceClip?.url) URL.revokeObjectURL(voiceClip.url);
+                  setVoiceClip(null);
+                }}
+              >
+                <X size={13} />
+              </button>
+            </div>
+          ) : null}
+
           <div className="editor-scroll">
             <div className="editor-page">
               <input
@@ -411,7 +783,26 @@ export function Editor({
                 <span>·</span>
                 <span>{activeDoc.updatedLabel}</span>
                 {activeDoc.kind === "note" ? <span className="ln-badge">Note</span> : null}
-                {activeDoc.isPrivate ? (
+                {onTogglePrivacy ? (
+                  <Tooltip
+                    label={
+                      activeDoc.isPrivate
+                        ? "Private — excluded from AI. Click to allow AI context."
+                        : "Shared with local AI. Click to mark Private."
+                    }
+                  >
+                    <button
+                      type="button"
+                      className={`ln-badge${activeDoc.isPrivate ? " ln-badge--warning" : ""}`}
+                      data-testid="editor-privacy-toggle"
+                      style={{ cursor: "pointer", gap: 4, border: "1px solid var(--ln-color-border)" }}
+                      onClick={() => onTogglePrivacy(activeDoc.id)}
+                    >
+                      {activeDoc.isPrivate ? <Lock size={10} /> : <Unlock size={10} />}
+                      {activeDoc.isPrivate ? "Private" : "AI Shared"}
+                    </button>
+                  </Tooltip>
+                ) : activeDoc.isPrivate ? (
                   <span className="ln-badge ln-badge--warning">
                     <Lock size={10} />
                     Private
@@ -436,19 +827,168 @@ export function Editor({
               </div>
 
               {viewMode === "edit" ? (
-                <textarea
-                  ref={textareaRef}
-                  className="md-textarea"
-                  aria-label="Markdown editor"
-                  data-testid="markdown-editor"
-                  spellCheck={false}
-                  value={activeDoc.content}
-                  placeholder="Start writing in Markdown…"
-                  onChange={(event) => onChangeDoc(activeDoc.id, { content: event.target.value })}
-                />
+                <div style={{ position: "relative" }}>
+                  <textarea
+                    ref={textareaRef}
+                    className="md-textarea"
+                    aria-label="Markdown editor"
+                    data-testid="markdown-editor"
+                    spellCheck={false}
+                    value={activeDoc.content}
+                    placeholder="Start writing in Markdown… (use [[Note Title]] to link notes)"
+                    onChange={(event) => {
+                      const val = event.target.value;
+                      const pos = event.target.selectionStart ?? val.length;
+                      onChangeDoc(activeDoc.id, { content: val });
+                      const before = val.slice(0, pos);
+                      const m = /\[\[([^\]\n]*)$/.exec(before);
+                      if (m) {
+                        setWikiSuggest({
+                          query: m[1],
+                          start: pos - m[1].length,
+                          end: pos,
+                        });
+                      } else {
+                        setWikiSuggest(null);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape" && wikiSuggest) {
+                        e.preventDefault();
+                        setWikiSuggest(null);
+                      }
+                    }}
+                  />
+                  {wikiSuggest ? (() => {
+                    const q = wikiSuggest.query.trim().toLowerCase();
+                    const matches = docs
+                      .filter(
+                        (d) =>
+                          d.id !== activeDoc.id &&
+                          (!q || d.title.toLowerCase().includes(q)),
+                      )
+                      .slice(0, 6);
+                    if (matches.length === 0 && !q) return null;
+                    return (
+                      <div
+                        className="ln-menu"
+                        role="listbox"
+                        aria-label="Link to note"
+                        style={{
+                          position: "absolute",
+                          top: 8,
+                          right: 0,
+                          width: 240,
+                          zIndex: 30,
+                          boxShadow: "var(--ln-shadow-md)",
+                        }}
+                      >
+                        <div className="ln-menu-label">Link note ([[...]])</div>
+                        {matches.map((target) => (
+                          <button
+                            key={target.id}
+                            type="button"
+                            className="ln-menu-item"
+                            onMouseDown={(ev) => ev.preventDefault()}
+                            onClick={() => {
+                              const inserted = `${target.title}]]`;
+                              const next =
+                                activeDoc.content.slice(0, wikiSuggest.start) +
+                                inserted +
+                                activeDoc.content.slice(wikiSuggest.end);
+                              const caret = wikiSuggest.start + inserted.length;
+                              commit(next, { start: caret, end: caret });
+                              setWikiSuggest(null);
+                            }}
+                          >
+                            <FileText size={13} />
+                            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              {target.title}
+                            </span>
+                          </button>
+                        ))}
+                        {matches.length === 0 && onCreateDocWithTitle ? (
+                          <button
+                            type="button"
+                            className="ln-menu-item"
+                            onMouseDown={(ev) => ev.preventDefault()}
+                            onClick={() => {
+                              const title = wikiSuggest.query.trim();
+                              const inserted = `${title}]]`;
+                              const next =
+                                activeDoc.content.slice(0, wikiSuggest.start) +
+                                inserted +
+                                activeDoc.content.slice(wikiSuggest.end);
+                              const caret = wikiSuggest.start + inserted.length;
+                              commit(next, { start: caret, end: caret });
+                              setWikiSuggest(null);
+                              onCreateDocWithTitle(title);
+                            }}
+                          >
+                            <FilePlus size={13} />
+                            <span>Create “{wikiSuggest.query.trim()}”</span>
+                          </button>
+                        ) : null}
+                      </div>
+                    );
+                  })() : null}
+                </div>
               ) : (
-                <MarkdownPreview content={activeDoc.content} />
+                <MarkdownPreview
+                  content={activeDoc.content}
+                  onOpenWikiLink={(target) => {
+                    const q = target.trim().toLowerCase();
+                    const found = docs.find(
+                      (d) =>
+                        d.id.toLowerCase() === q || d.title.trim().toLowerCase() === q,
+                    );
+                    if (found) onOpenDoc(found.id);
+                    else if (target.trim() && onCreateDocWithTitle) onCreateDocWithTitle(target.trim());
+                  }}
+                />
               )}
+
+              {/* Real Obsidian-style Backlinks section */}
+              {(() => {
+                const needleTitle = activeDoc.title.trim().toLowerCase();
+                const needleId = activeDoc.id.toLowerCase();
+                const backlinks = docs.filter((other) => {
+                  if (other.id === activeDoc.id) return false;
+                  const matches = other.content.match(/\[\[([^\]]+)\]\]/g) ?? [];
+                  return matches.some((raw) => {
+                    const target = raw.slice(2, -2).split("|")[0].trim().toLowerCase();
+                    return (needleTitle && target === needleTitle) || target === needleId;
+                  });
+                });
+                if (backlinks.length === 0) return null;
+                return (
+                  <section className="editor-backlinks" aria-label="Backlinks">
+                    <div className="editor-backlinks-head">
+                      <Link2 size={13} />
+                      <span>Backlinks ({backlinks.length})</span>
+                    </div>
+                    <div className="editor-backlinks-list">
+                      {backlinks.map((src) => {
+                        const snippetLine =
+                          src.content
+                            .split("\n")
+                            .find((line) => line.includes("[[")) ?? src.content.slice(0, 100);
+                        return (
+                          <button
+                            key={src.id}
+                            type="button"
+                            className="editor-backlink-item"
+                            onClick={() => onOpenDoc(src.id)}
+                          >
+                            <strong>{src.title}</strong>
+                            <span className="ln-stat-label">{snippetLine.slice(0, 110)}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                );
+              })()}
             </div>
           </div>
 

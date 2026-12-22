@@ -1,31 +1,106 @@
-import { useState } from "react";
-import { RotateCcw } from "lucide-react";
-import type { FlashcardItem } from "../../data/sampleScreens";
+import { useMemo, useState } from "react";
+import { Plus, RotateCcw, Trash2 } from "lucide-react";
+import type { FlashcardItem } from "../../types/screens";
+
+export type FsrsRating = "again" | "hard" | "good" | "easy";
+
+export function computeNextFsrs(card: FlashcardItem, rating: FsrsRating): FlashcardItem {
+  const prevEase = card.ease || 2.5;
+  const prevDays = card.intervalDays ?? 0;
+  const prevReps = card.reps ?? 0;
+  const now = Date.now();
+
+  let nextEase = prevEase;
+  let nextDays = 0;
+  let nextReps = prevReps;
+  let intervalLabel = "10m";
+
+  if (rating === "again") {
+    nextEase = Math.max(1.3, prevEase - 0.2);
+    nextDays = 0;
+    nextReps = 0;
+    intervalLabel = "10m";
+    return {
+      ...card,
+      ease: Number(nextEase.toFixed(2)),
+      intervalDays: nextDays,
+      reps: nextReps,
+      interval: intervalLabel,
+      nextDueAt: new Date(now + 10 * 60 * 1000).toISOString(),
+    };
+  }
+
+  if (rating === "hard") {
+    nextEase = Math.max(1.3, prevEase - 0.15);
+    nextDays = prevDays < 1 ? 1 : Math.max(1, Math.round(prevDays * 1.2));
+    nextReps = prevReps + 1;
+  } else if (rating === "good") {
+    nextDays = prevReps === 0 ? 1 : prevReps === 1 ? 6 : Math.max(2, Math.round(prevDays * prevEase));
+    nextReps = prevReps + 1;
+  } else {
+    nextEase = prevEase + 0.15;
+    nextDays = prevReps === 0 ? 4 : Math.max(4, Math.round(prevDays * prevEase * 1.3));
+    nextReps = prevReps + 1;
+  }
+
+  intervalLabel = nextDays === 1 ? "1d" : `${nextDays}d`;
+  return {
+    ...card,
+    ease: Number(nextEase.toFixed(2)),
+    intervalDays: nextDays,
+    reps: nextReps,
+    interval: intervalLabel,
+    nextDueAt: new Date(now + nextDays * 24 * 60 * 60 * 1000).toISOString(),
+  };
+}
+
+export function isCardDue(card: FlashcardItem): boolean {
+  if (!card.nextDueAt) return true;
+  return new Date(card.nextDueAt).getTime() <= Date.now();
+}
 
 interface FlashcardsScreenProps {
   cards: FlashcardItem[];
+  onRateCard: (cardId: string, rating: FsrsRating) => void;
+  onAddCard: (deck: string, front: string, back: string, sourceDocId?: string) => void;
+  onDeleteCard: (cardId: string) => void;
   onOpenDoc: (id: string) => void;
-  onCompleteCount: (remaining: number) => void;
 }
 
-export function FlashcardsScreen({ cards, onOpenDoc, onCompleteCount }: FlashcardsScreenProps) {
-  const [index, setIndex] = useState(0);
+export function FlashcardsScreen({
+  cards,
+  onRateCard,
+  onAddCard,
+  onDeleteCard,
+  onOpenDoc,
+}: FlashcardsScreenProps) {
   const [revealed, setRevealed] = useState(false);
+  const [reviewAll, setReviewAll] = useState(false);
+  const [showAdd, setShowAdd] = useState(false);
+  const [deck, setDeck] = useState("General");
+  const [front, setFront] = useState("");
+  const [back, setBack] = useState("");
 
-  const card = cards[index];
-  const progress = Math.round((Math.min(index, cards.length) / Math.max(cards.length, 1)) * 100);
+  const queue = useMemo(
+    () => (reviewAll ? cards : cards.filter(isCardDue)),
+    [cards, reviewAll],
+  );
+  const card = queue[0];
+  const dueCount = useMemo(() => cards.filter(isCardDue).length, [cards]);
 
-  function rate() {
-    const next = index + 1;
-    setIndex(next);
-    setRevealed(false);
-    onCompleteCount(Math.max(0, cards.length - next));
+  function handleAdd(e: React.FormEvent) {
+    e.preventDefault();
+    if (!front.trim() || !back.trim()) return;
+    onAddCard(deck.trim() || "General", front.trim(), back.trim());
+    setFront("");
+    setBack("");
+    setShowAdd(false);
   }
 
-  function restart() {
-    setIndex(0);
+  function handleRate(rating: FsrsRating) {
+    if (!card) return;
+    onRateCard(card.id, rating);
     setRevealed(false);
-    onCompleteCount(cards.length);
   }
 
   return (
@@ -34,30 +109,102 @@ export function FlashcardsScreen({ cards, onOpenDoc, onCompleteCount }: Flashcar
         <div className="screen-header">
           <div>
             <h1 className="screen-title">Flashcards &amp; FSRS Review</h1>
-            <p className="screen-subtitle">Spaced repetition queue linked directly to your notes.</p>
+            <p className="screen-subtitle">
+              Spaced repetition queue persisted locally in SQLite and linked to your notes.
+            </p>
           </div>
-          <span className="ln-badge ln-badge--accent">
-            {Math.min(index, cards.length)} / {cards.length} reviewed
-          </span>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <span className="ln-badge ln-badge--accent">
+              {dueCount} due · {cards.length} total
+            </span>
+            <button
+              type="button"
+              className="ln-btn ln-btn--primary ln-btn--sm"
+              onClick={() => setShowAdd((v) => !v)}
+            >
+              <Plus size={14} />
+              <span>New card</span>
+            </button>
+          </div>
         </div>
 
-        <div className="ln-progress">
-          <div className="ln-progress-bar" style={{ width: `${progress}%` }} />
-        </div>
+        {showAdd ? (
+          <form
+            className="ln-card"
+            onSubmit={handleAdd}
+            style={{ display: "flex", flexDirection: "column", gap: 10 }}
+          >
+            <div style={{ display: "grid", gridTemplateColumns: "160px 1fr", gap: 8 }}>
+              <input
+                className="ln-input"
+                placeholder="Subject / deck"
+                value={deck}
+                onChange={(e) => setDeck(e.target.value)}
+              />
+              <input
+                className="ln-input"
+                placeholder="Question (front)"
+                value={front}
+                onChange={(e) => setFront(e.target.value)}
+                required
+              />
+            </div>
+            <textarea
+              className="ln-textarea"
+              placeholder="Answer (back)"
+              value={back}
+              onChange={(e) => setBack(e.target.value)}
+              style={{ minHeight: 72 }}
+              required
+            />
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+              <button type="button" className="ln-btn ln-btn--ghost ln-btn--sm" onClick={() => setShowAdd(false)}>
+                Cancel
+              </button>
+              <button type="submit" className="ln-btn ln-btn--primary ln-btn--sm">
+                Save card
+              </button>
+            </div>
+          </form>
+        ) : null}
 
-        {!card ? (
-          <div className="ln-empty" style={{ marginTop: 24 }}>
-            <h2 className="ln-card-title">Session complete</h2>
-            <p className="ln-card-desc">All sample flashcards in this deck have been reviewed.</p>
-            <button type="button" className="ln-btn ln-btn--primary" onClick={restart}>
+        {cards.length === 0 ? (
+          <div className="ln-empty" style={{ minHeight: 240 }}>
+            <h2 className="ln-card-title">No flashcards yet</h2>
+            <p className="ln-card-desc">
+              Click <strong>New card</strong> above, or select any line in the editor and click <strong>Flashcard</strong>.
+            </p>
+          </div>
+        ) : !card ? (
+          <div className="ln-empty" style={{ marginTop: 16, minHeight: 200 }}>
+            <h2 className="ln-card-title">All caught up</h2>
+            <p className="ln-card-desc">
+              Every card is scheduled for future review based on your FSRS ratings.
+            </p>
+            <button type="button" className="ln-btn ln-btn--secondary" onClick={() => setReviewAll(true)}>
               <RotateCcw size={14} />
-              <span>Restart sample deck</span>
+              <span>Practice all {cards.length} cards</span>
             </button>
           </div>
         ) : (
           <div className="flashcard-stage">
-            <div className="ln-card flashcard-face" onClick={() => setRevealed((r) => !r)}>
-              <span className="ln-badge">{card.deck}</span>
+            <div
+              className="ln-card flashcard-face"
+              role="button"
+              tabIndex={0}
+              aria-label={revealed ? "Flashcard answer revealed. Click to hide." : "Click to reveal flashcard answer"}
+              onClick={() => setRevealed((r) => !r)}
+              onKeyDown={(e) => {
+                if (e.key === " " || e.key === "Enter") {
+                  e.preventDefault();
+                  setRevealed((r) => !r);
+                }
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span className="ln-badge">{card.deck}</span>
+                <span className="ln-stat-label">Interval: {card.interval} · Ease: {card.ease.toFixed(2)}</span>
+              </div>
               <h2 style={{ margin: 0, fontSize: 18, lineHeight: 1.5 }}>{card.front}</h2>
               {revealed ? (
                 <p style={{ margin: 0, color: "var(--ln-color-text-secondary)", maxWidth: 520, lineHeight: 1.6 }}>
@@ -70,11 +217,21 @@ export function FlashcardsScreen({ cards, onOpenDoc, onCompleteCount }: Flashcar
 
             {revealed ? (
               <div className="ln-grid-2" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8 }}>
-                {(["Again", "Hard", "Good", "Easy"] as const).map((label) => (
-                  <button key={label} type="button" className="ln-btn ln-btn--secondary" onClick={rate}>
-                    {label}
-                  </button>
-                ))}
+                {(["again", "hard", "good", "easy"] as FsrsRating[]).map((r) => {
+                  const preview = computeNextFsrs(card, r);
+                  return (
+                    <button
+                      key={r}
+                      type="button"
+                      className="ln-btn ln-btn--secondary"
+                      style={{ flexDirection: "column", height: "auto", padding: "8px 6px", gap: 2 }}
+                      onClick={() => handleRate(r)}
+                    >
+                      <span style={{ textTransform: "capitalize", fontWeight: 600 }}>{r}</span>
+                      <span className="ln-stat-label">{preview.interval}</span>
+                    </button>
+                  );
+                })}
               </div>
             ) : (
               <button type="button" className="ln-btn ln-btn--primary" onClick={() => setRevealed(true)}>
@@ -82,11 +239,27 @@ export function FlashcardsScreen({ cards, onOpenDoc, onCompleteCount }: Flashcar
               </button>
             )}
 
-            {card.sourceDocId ? (
-              <button type="button" className="ln-btn ln-btn--ghost ln-btn--sm" style={{ alignSelf: "center" }} onClick={() => onOpenDoc(card.sourceDocId!)}>
-                Open source note →
+            <div style={{ display: "flex", justifyContent: "center", gap: 10 }}>
+              {card.sourceDocId ? (
+                <button
+                  type="button"
+                  className="ln-btn ln-btn--ghost ln-btn--sm"
+                  onClick={() => onOpenDoc(card.sourceDocId!)}
+                >
+                  Open source note →
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="ln-btn ln-btn--ghost ln-btn--sm"
+                onClick={() => {
+                  onDeleteCard(card.id);
+                  setRevealed(false);
+                }}
+              >
+                <Trash2 size={12} /> Delete card
               </button>
-            ) : null}
+            </div>
           </div>
         )}
       </div>

@@ -3,18 +3,25 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  ChevronsDownUp,
   FilePlus,
+  FileSpreadsheet,
   FileText,
   Folder as FolderIcon,
+  FolderOpen,
   FolderPlus,
-  Layers,
+  Image as ImageIcon,
   Lock,
+  Pencil,
+  Presentation,
   Search,
   Star,
   StickyNote,
+  Trash2,
   X,
 } from "lucide-react";
-import type { Doc, Folder, SampleWorkspace } from "../data/sample";
+import type { Doc, Folder, SampleWorkspace } from "../types/models";
+import { formatDocTitle } from "../lib/format";
 import { Tooltip } from "./Tooltip";
 import { useDismiss } from "../lib/hooks";
 
@@ -30,11 +37,28 @@ interface ExplorerProps {
   onWorkspaceChange: (id: string) => void;
   onCreateDoc: () => void;
   onCreateFolder: () => void;
+  onOpenLocalFolder?: () => void;
+  onToggleStar?: (id: string) => void;
+  onRenameDoc?: (id: string, title: string) => void;
+  onDeleteDoc?: (id: string) => void;
 }
 
 type SectionId = "favorites" | "recents" | "tree" | "notes";
 
-function DocIcon({ kind }: { kind: Doc["kind"] }) {
+function DocIcon({ kind, title }: { kind: Doc["kind"]; title?: string }) {
+  const ext = title?.split(".").pop()?.toLowerCase() ?? "";
+  if (ext === "xlsx" || ext === "xls" || ext === "csv") {
+    return <FileSpreadsheet size={13} style={{ color: "#16a34a" }} />;
+  }
+  if (ext === "pptx") {
+    return <Presentation size={13} style={{ color: "#c2410c" }} />;
+  }
+  if (ext === "png" || ext === "jpg" || ext === "jpeg" || ext === "webp" || ext === "svg") {
+    return <ImageIcon size={13} style={{ color: "#7c3aed" }} />;
+  }
+  if (ext === "pdf") {
+    return <FileText size={13} style={{ color: "#dc2626" }} />;
+  }
   return kind === "note" ? <StickyNote size={13} /> : <FileText size={13} />;
 }
 
@@ -42,31 +66,118 @@ function DocRow({
   doc,
   active,
   onOpen,
+  onToggleStar,
+  onRename,
+  onDelete,
   showTime,
 }: {
   doc: Doc;
   active: boolean;
   onOpen: (id: string) => void;
+  onToggleStar?: (id: string) => void;
+  onRename?: (id: string, title: string) => void;
+  onDelete?: (id: string) => void;
   showTime?: boolean;
 }) {
+  const [renaming, setRenaming] = useState(false);
+  const [draft, setDraft] = useState(formatDocTitle(doc.title));
+
+  if (renaming) {
+    return (
+      <form
+        className="tree-row is-renaming"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const trimmed = draft.trim();
+          if (trimmed) onRename?.(doc.id, trimmed);
+          setRenaming(false);
+        }}
+      >
+        <DocIcon kind={doc.kind} title={doc.title} />
+        <input
+          className="ln-input"
+          autoFocus
+          style={{ height: 22, fontSize: 12, padding: "0 6px" }}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => setRenaming(false)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setRenaming(false);
+          }}
+        />
+      </form>
+    );
+  }
+
   return (
-    <button
-      type="button"
-      className={`tree-row${active ? " is-active" : ""}`}
-      aria-current={active ? "true" : undefined}
-      data-testid={`doc-row-${doc.id}`}
-      onClick={() => onOpen(doc.id)}
-    >
-      <DocIcon kind={doc.kind} />
-      <span className="row-label">{doc.title}</span>
-      {doc.isPrivate ? (
-        <span className="row-meta" title="Private note (excluded from AI context)" aria-label="Private note">
-          <Lock size={11} />
-        </span>
+    <div className={`tree-row-wrap${active ? " is-active" : ""}`}>
+      <button
+        type="button"
+        className={`tree-row${active ? " is-active" : ""}`}
+        aria-current={active ? "true" : undefined}
+        data-testid={`doc-row-${doc.id}`}
+        onClick={() => onOpen(doc.id)}
+      >
+        <DocIcon kind={doc.kind} title={doc.title} />
+        <span className="row-label">{formatDocTitle(doc.title)}</span>
+        {doc.isPrivate ? (
+          <span className="row-meta" title="Private note (excluded from AI context)" aria-label="Private note">
+            <Lock size={11} />
+          </span>
+        ) : null}
+        {showTime ? <span className="row-meta">{doc.updatedLabel}</span> : null}
+        {!showTime && doc.starred ? <Star size={11} className="row-star" /> : null}
+      </button>
+      {onToggleStar || onRename || onDelete ? (
+        <div className="tree-row-actions">
+          {onToggleStar ? (
+            <button
+              type="button"
+              className="tree-action-btn"
+              title={doc.starred ? "Unstar" : "Star"}
+              aria-label={doc.starred ? "Unstar note" : "Star note"}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleStar(doc.id);
+              }}
+            >
+              <Star size={11} />
+            </button>
+          ) : null}
+          {onRename ? (
+            <button
+              type="button"
+              className="tree-action-btn"
+              title="Rename"
+              aria-label="Rename note"
+              onClick={(e) => {
+                e.stopPropagation();
+                setDraft(formatDocTitle(doc.title));
+                setRenaming(true);
+              }}
+            >
+              <Pencil size={11} />
+            </button>
+          ) : null}
+          {onDelete ? (
+            <button
+              type="button"
+              className="tree-action-btn is-danger"
+              title="Delete"
+              aria-label="Delete note"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (window.confirm(`Delete “${formatDocTitle(doc.title)}”?`)) {
+                  onDelete(doc.id);
+                }
+              }}
+            >
+              <Trash2 size={11} />
+            </button>
+          ) : null}
+        </div>
       ) : null}
-      {showTime ? <span className="row-meta">{doc.updatedLabel}</span> : null}
-      {!showTime && doc.starred ? <Star size={11} className="row-star" /> : null}
-    </button>
+    </div>
   );
 }
 
@@ -82,6 +193,10 @@ export function Explorer({
   onWorkspaceChange,
   onCreateDoc,
   onCreateFolder,
+  onOpenLocalFolder,
+  onToggleStar,
+  onRenameDoc,
+  onDeleteDoc,
 }: ExplorerProps) {
   const [query, setQuery] = useState("");
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
@@ -204,7 +319,14 @@ export function Explorer({
             {childDocs.map((doc) => (
               <div key={doc.id} role="treeitem" aria-selected={doc.id === activeDocId}>
                 <div style={{ paddingLeft: depth * 12 + 12 }}>
-                  <DocRow doc={doc} active={doc.id === activeDocId} onOpen={onOpenDoc} />
+                  <DocRow
+                    doc={doc}
+                    active={doc.id === activeDocId}
+                    onOpen={onOpenDoc}
+                    onToggleStar={onToggleStar}
+                    onRename={onRenameDoc}
+                    onDelete={onDeleteDoc}
+                  />
                 </div>
               </div>
             ))}
@@ -218,54 +340,53 @@ export function Explorer({
 
   return (
     <aside className="explorer" aria-label="Workspace explorer" style={{ width }}>
-      <div className="explorer-head">
-        <div className="popover-wrap" ref={workspaceRef} style={{ width: "100%" }}>
-          <button
-            type="button"
-            className="ws-selector"
-            aria-haspopup="menu"
-            aria-expanded={workspaceOpen}
-            aria-label={`Workspace: ${workspace.name}`}
-            data-testid="workspace-selector"
-            onClick={() => setWorkspaceOpen((v) => !v)}
-          >
-            <span className="ws-logo">
-              <Layers size={14} />
-            </span>
-            <span className="ws-text">
-              <span className="ws-name">{workspace.name}</span>
-              <span className="ws-detail">{workspace.detail}</span>
-            </span>
-            <ChevronDown size={14} className="ws-chevron" />
-          </button>
-          {workspaceOpen ? (
-            <div className="ln-menu popover popover-left popover-ws" role="menu" aria-label="Workspaces">
-              <div className="ln-menu-label">Sample workspaces</div>
-              {workspaces.map((ws) => {
-                const active = ws.id === workspace.id;
-                return (
-                  <button
-                    key={ws.id}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={active}
-                    className="ln-menu-item menu-item-rich"
-                    data-testid={`workspace-${ws.id}`}
-                    onClick={() => {
-                      onWorkspaceChange(ws.id);
-                      setWorkspaceOpen(false);
-                    }}
-                  >
-                    <span className="menu-item-text">
-                      <span className="menu-item-title">{ws.name}</span>
-                      <span className="menu-item-desc">{ws.detail}</span>
-                    </span>
-                    {active ? <Check size={15} className="menu-check" /> : null}
-                  </button>
-                );
-              })}
-            </div>
+      <div className="explorer-head" style={{ gap: 6, padding: "8px 8px 4px" }}>
+        <div className="obsidian-tree-bar" role="toolbar" aria-label="Explorer actions">
+          <Tooltip label="New note">
+            <button
+              type="button"
+              className="ln-btn ln-btn--ghost ln-btn--icon ln-btn--sm"
+              aria-label="New note"
+              data-testid="new-document"
+              onClick={onCreateDoc}
+            >
+              <FilePlus size={15} />
+            </button>
+          </Tooltip>
+          <Tooltip label="New folder">
+            <button
+              type="button"
+              className="ln-btn ln-btn--ghost ln-btn--icon ln-btn--sm"
+              aria-label="New folder"
+              data-testid="new-folder"
+              onClick={onCreateFolder}
+            >
+              <FolderPlus size={15} />
+            </button>
+          </Tooltip>
+          {onOpenLocalFolder ? (
+            <Tooltip label="Open local folder…">
+              <button
+                type="button"
+                className="ln-btn ln-btn--ghost ln-btn--icon ln-btn--sm"
+                aria-label="Open local folder"
+                data-testid="open-local-folder-btn"
+                onClick={onOpenLocalFolder}
+              >
+                <FolderOpen size={15} />
+              </button>
+            </Tooltip>
           ) : null}
+          <Tooltip label="Collapse all folders">
+            <button
+              type="button"
+              className="ln-btn ln-btn--ghost ln-btn--icon ln-btn--sm"
+              aria-label="Collapse all folders"
+              onClick={() => setOpenFolders(new Set())}
+            >
+              <ChevronsDownUp size={15} />
+            </button>
+          </Tooltip>
         </div>
 
         <div className="explorer-search">
@@ -291,29 +412,6 @@ export function Explorer({
           ) : (
             <kbd className="ln-kbd explorer-kbd">⌘K</kbd>
           )}
-        </div>
-
-        <div className="explorer-actions">
-          <button
-            type="button"
-            className="ln-btn ln-btn--secondary ln-btn--sm"
-            data-testid="new-document"
-            onClick={onCreateDoc}
-          >
-            <FilePlus size={14} />
-            New document
-          </button>
-          <Tooltip label="New folder">
-            <button
-              type="button"
-              className="ln-btn ln-btn--secondary ln-btn--icon ln-btn--sm"
-              aria-label="New folder"
-              data-testid="new-folder"
-              onClick={onCreateFolder}
-            >
-              <FolderPlus size={14} />
-            </button>
-          </Tooltip>
         </div>
       </div>
 
@@ -364,13 +462,16 @@ export function Explorer({
 
             <Section id="recents" title="Recent files" count={recentDocs.length}>
               {recentDocs.map((doc) => (
-                <DocRow
-                  key={doc.id}
-                  doc={doc}
-                  active={doc.id === activeDocId}
-                  onOpen={onOpenDoc}
-                  showTime
-                />
+                  <DocRow
+                    key={doc.id}
+                    doc={doc}
+                    active={doc.id === activeDocId}
+                    onOpen={onOpenDoc}
+                    onToggleStar={onToggleStar}
+                    onRename={onRenameDoc}
+                    onDelete={onDeleteDoc}
+                    showTime
+                  />
               ))}
             </Section>
 
@@ -382,16 +483,86 @@ export function Explorer({
 
             <Section id="notes" title="Notes" count={notes.length}>
               {notes.map((doc) => (
-                <DocRow
-                  key={doc.id}
-                  doc={doc}
-                  active={doc.id === activeDocId}
-                  onOpen={onOpenDoc}
-                />
+                  <DocRow
+                    key={doc.id}
+                    doc={doc}
+                    active={doc.id === activeDocId}
+                    onOpen={onOpenDoc}
+                    onToggleStar={onToggleStar}
+                    onRename={onRenameDoc}
+                    onDelete={onDeleteDoc}
+                  />
               ))}
             </Section>
           </>
         )}
+      </div>
+
+      {/* Obsidian-style bottom vault switcher */}
+      <div className="explorer-foot">
+        <div className="popover-wrap" ref={workspaceRef} style={{ width: "100%" }}>
+          <button
+            type="button"
+            className="ws-selector"
+            style={{ border: 0, background: "transparent", padding: "4px 6px" }}
+            aria-haspopup="menu"
+            aria-expanded={workspaceOpen}
+            aria-label={`Workspace: ${workspace.name}`}
+            data-testid="workspace-selector"
+            onClick={() => setWorkspaceOpen((v) => !v)}
+          >
+            <ChevronDown size={13} className="ws-chevron" style={{ transform: "rotate(180deg)" }} />
+            <span className="ws-text">
+              <span className="ws-name" style={{ fontSize: 12 }}>{workspace.name}</span>
+            </span>
+          </button>
+          {workspaceOpen ? (
+            <div className="ln-menu popover popover-left popover-ws" role="menu" aria-label="Workspaces">
+              <div className="ln-menu-label">Local folders</div>
+              {workspaces.map((ws) => {
+                const active = ws.id === workspace.id;
+                return (
+                  <button
+                    key={ws.id}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={active}
+                    className="ln-menu-item menu-item-rich"
+                    data-testid={`workspace-${ws.id}`}
+                    onClick={() => {
+                      onWorkspaceChange(ws.id);
+                      setWorkspaceOpen(false);
+                    }}
+                  >
+                    <span className="menu-item-text">
+                      <span className="menu-item-title">{ws.name}</span>
+                      <span className="menu-item-desc">{ws.detail}</span>
+                    </span>
+                    {active ? <Check size={15} className="menu-check" /> : null}
+                  </button>
+                );
+              })}
+              {onOpenLocalFolder ? (
+                <>
+                  <div className="ln-menu-sep" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="ln-menu-item"
+                    data-testid="open-local-folder"
+                    onClick={() => {
+                      setWorkspaceOpen(false);
+                      onOpenLocalFolder();
+                    }}
+                  >
+                    <FolderOpen size={14} />
+                    <span>Open local folder…</span>
+                  </button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       </div>
     </aside>
   );

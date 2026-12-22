@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, Check, Cpu, RefreshCw, Sparkles } from "lucide-react";
-import type { ModelOption } from "../../data/sample";
+import type { ModelOption } from "../../types/models";
 import {
   createLMStudioProvider,
   createOllamaProvider,
   type LocalModel,
 } from "../../lib/aiProvider";
+import { backend, isDesktopRuntime, type HardwareInfo } from "../../lib/backend";
+import { formatError } from "../../lib/format";
+import { ResizableSplit } from "../ResizeHandle";
 
 interface AILabScreenProps {
   models: ModelOption[];
@@ -25,11 +28,31 @@ export function AILabScreen({ models, selectedModelId, onSelectModel, onToast }:
     return raw ? Number(raw) : 0.4;
   });
   const [contextWindow, setContextWindow] = useState<number>(() => {
-    const raw = window.localStorage.getItem("ln:ai-ctx");
+    const raw = window.localStorage.getItem("ln:ai-context-window") ?? window.localStorage.getItem("ln:ai-ctx");
     return raw ? Number(raw) : 8192;
   });
 
+  useEffect(() => {
+    if (!isDesktopRuntime()) return;
+    let cancelled = false;
+    Promise.all([
+      backend.getSetting("ai_temp").catch(() => null),
+      backend.getSetting("ai_context_window").catch(() => null),
+      backend.getHardwareInfo().catch(() => null),
+    ]).then(([temp, ctx, hw]) => {
+      if (cancelled) return;
+      if (temp && Number.isFinite(Number(temp))) setTemperature(Number(temp));
+      if (ctx && Number.isFinite(Number(ctx))) setContextWindow(Number(ctx));
+      if (hw) setHardware(hw);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const [checking, setChecking] = useState(false);
+  const [startingLm, setStartingLm] = useState(false);
+  const [hardware, setHardware] = useState<HardwareInfo | null>(null);
   const [ollamaProbe, setOllamaProbe] = useState<ProbeState>({ status: "checking", detail: "Checking…" });
   const [lmStudioProbe, setLmStudioProbe] = useState<ProbeState>({ status: "checking", detail: "Checking…" });
   const [liveModels, setLiveModels] = useState<LocalModel[]>([]);
@@ -98,7 +121,23 @@ export function AILabScreen({ models, selectedModelId, onSelectModel, onToast }:
   function savePreferences() {
     window.localStorage.setItem("ln:ai-temp", String(temperature));
     window.localStorage.setItem("ln:ai-ctx", String(contextWindow));
-    onToast(`Saved local AI parameters (temp ${temperature.toFixed(1)}, ctx ${contextWindow}).`);
+    window.localStorage.setItem("ln:ai-context-window", String(contextWindow));
+    if (isDesktopRuntime()) {
+      Promise.all([
+        backend.setSetting("ai_temp", String(temperature)),
+        backend.setSetting("ai_context_window", String(contextWindow)),
+      ])
+        .then(() =>
+          onToast(
+            `Saved AI settings to SQLite (temp ${temperature.toFixed(1)}, ctx ${contextWindow}).`,
+          ),
+        )
+        .catch((err) =>
+          onToast(`Failed to save AI settings: ${err instanceof Error ? err.message : String(err)}`),
+        );
+    } else {
+      onToast(`Saved local AI parameters (temp ${temperature.toFixed(1)}, ctx ${contextWindow}).`);
+    }
   }
 
   const displayedModels: ModelOption[] =
@@ -152,23 +191,86 @@ export function AILabScreen({ models, selectedModelId, onSelectModel, onToast }:
           </div>
         </div>
 
-        {ollamaProbe.status === "offline" && lmStudioProbe.status === "offline" ? (
-          <div className="ln-notice">
-            <AlertCircle size={15} />
-            <span>
-              No local runtime detected right now. Start LM Studio or Ollama on localhost and click{" "}
-              <strong>Refresh &amp; verify</strong>.
-            </span>
+        {hardware ? (
+          <div className="ln-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <strong>Your Machine: {hardware.ram_gb} GB RAM · {hardware.cpu_cores} cores ({hardware.arch})</strong>
+                <span className="ln-badge ln-badge--accent">
+                  {hardware.tier === "low"
+                    ? "Low-end tier"
+                    : hardware.tier === "mid"
+                      ? "Mid-range tier"
+                      : "High-end tier"}
+                </span>
+              </div>
+              <div className="ln-stat-label">
+                Recommended models: {hardware.recommended_models.join(", ")} · Recommended context: {hardware.recommended_context.toLocaleString()} tokens
+              </div>
+            </div>
+            <button
+              type="button"
+              className="ln-btn ln-btn--secondary ln-btn--sm"
+              onClick={() => {
+                setContextWindow(hardware.recommended_context);
+                onToast(`Set context window to ${hardware.recommended_context.toLocaleString()} tokens (click Save preferences).`);
+              }}
+            >
+              Use recommended ({hardware.recommended_context.toLocaleString()})
+            </button>
           </div>
         ) : null}
 
-        <div className="ln-grid-main">
-          <section className="ln-card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {ollamaProbe.status === "offline" && lmStudioProbe.status === "offline" ? (
+          <div className="ln-notice" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <AlertCircle size={15} />
+              <span>
+                No local runtime detected. Start LM Studio or Ollama and click <strong>Refresh &amp; verify</strong>.
+              </span>
+            </span>
+            {isDesktopRuntime() ? (
+              <button
+                type="button"
+                className="ln-btn ln-btn--primary ln-btn--sm"
+                disabled={startingLm}
+                onClick={() => {
+                  setStartingLm(true);
+                  backend
+                    .startLmStudioServer()
+                    .then((msg) => {
+                      onToast(msg);
+                      window.setTimeout(() => void probeRuntimes(), 1500);
+                    })
+                    .catch((err) => onToast(`Could not start LM Studio: ${formatError(err)}`))
+                    .finally(() => setStartingLm(false));
+                }}
+              >
+                {startingLm ? "Starting…" : "Start LM Studio"}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        <ResizableSplit
+          storageKey="ln:split:ai-lab"
+          defaultRatio={0.64}
+          minRatio={0.32}
+          maxRatio={0.82}
+          label="Resize models list and generation settings"
+          first={
+            <section className="ln-card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <h2 className="ln-card-title">
-              {liveModels.length > 0 ? `Discovered models (${liveModels.length})` : "Configured model list"}
+              {liveModels.length > 0 ? `Discovered models (${liveModels.length})` : "No models detected"}
             </h2>
+            {displayedModels.length === 0 ? (
+              <div className="ln-empty" style={{ padding: 20 }}>
+                Start LM Studio or Ollama to load your local models.
+              </div>
+            ) : null}
             {displayedModels.map((model) => {
               const active = model.id === selectedModelId;
+              const isEmbedding = model.id.toLowerCase().includes("embedding");
               return (
                 <button
                   key={model.id}
@@ -177,7 +279,12 @@ export function AILabScreen({ models, selectedModelId, onSelectModel, onToast }:
                   onClick={() => onSelectModel(model.id)}
                 >
                   <div>
-                    <div style={{ fontWeight: 600 }}>{model.label}</div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <span style={{ fontWeight: 600 }}>{model.label}</span>
+                      <span className={`ln-badge${isEmbedding ? "" : " ln-badge--accent"}`}>
+                        {isEmbedding ? "Embeddings" : "Chat"}
+                      </span>
+                    </div>
                     <div className="ln-stat-label">{model.meta}</div>
                   </div>
                   {active ? (
@@ -185,14 +292,15 @@ export function AILabScreen({ models, selectedModelId, onSelectModel, onToast }:
                       <Check size={12} /> Active
                     </span>
                   ) : (
-                    <span className="ln-stat-label">Select</span>
+                    <span className="ln-stat-label">{isEmbedding ? "Index only" : "Select"}</span>
                   )}
                 </button>
               );
             })}
           </section>
-
-          <aside className="ln-card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          }
+          second={
+            <aside className="ln-card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <h2 className="ln-card-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <Sparkles size={14} /> Generation settings
             </h2>
@@ -223,7 +331,8 @@ export function AILabScreen({ models, selectedModelId, onSelectModel, onToast }:
               Save preferences
             </button>
           </aside>
-        </div>
+          }
+        />
       </div>
     </div>
   );

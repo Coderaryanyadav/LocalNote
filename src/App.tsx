@@ -1,114 +1,64 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import { AiPanel } from "./components/AiPanel";
 import { Editor } from "./components/Editor";
 import { Explorer } from "./components/Explorer";
 import { Rail, type AppView } from "./components/Rail";
+import { ResizeHandle } from "./components/ResizeHandle";
 import { StatusBar } from "./components/StatusBar";
 import { LAYOUT_PRESETS, TopBar, type LayoutPreset } from "./components/TopBar";
 import { AILabScreen } from "./components/screens/AILabScreen";
-import { AudioWorkspaceScreen } from "./components/screens/AudioWorkspaceScreen";
 import { ContextInspectorScreen } from "./components/screens/ContextInspectorScreen";
-import { FlashcardsScreen } from "./components/screens/FlashcardsScreen";
+import { computeNextFsrs, FlashcardsScreen, isCardDue, type FsrsRating } from "./components/screens/FlashcardsScreen";
 import { HomeScreen } from "./components/screens/HomeScreen";
-import { KnowledgeGraphScreen } from "./components/screens/KnowledgeGraphScreen";
-import { ProjectsScreen } from "./components/screens/ProjectsScreen";
 import { SemanticSearchModal } from "./components/screens/SemanticSearchModal";
 import { SettingsScreen } from "./components/screens/SettingsScreen";
 import { StudyWorkspaceScreen } from "./components/screens/StudyWorkspaceScreen";
 import { TasksCalendarScreen } from "./components/screens/TasksCalendarScreen";
-import { VersionHistoryScreen } from "./components/screens/VersionHistoryScreen";
-import { WhiteboardScreen } from "./components/screens/WhiteboardScreen";
-import {
-  SAMPLE_CONVERSATIONS,
-  SAMPLE_DOCS,
-  SAMPLE_FOLDERS,
-  SAMPLE_MODELS,
-  SAMPLE_RECENTS,
-  SAMPLE_WORKSPACES,
-  type ChatMessage,
-  type Conversation,
-  type Doc,
-  type Folder,
-} from "./data/sample";
-import {
-  SAMPLE_CONTEXT_SOURCES,
-  SAMPLE_EVENTS,
-  SAMPLE_FLASHCARDS,
-  SAMPLE_HIGHLIGHTS,
-  SAMPLE_PROJECTS,
-  SAMPLE_RECORDINGS,
-  SAMPLE_TASKS,
-  SAMPLE_VERSIONS,
-  SAMPLE_WHITEBOARD_CARDS,
-  type TaskItem,
-} from "./data/sampleScreens";
+
+const DocumentStudioScreen = lazy(() =>
+  import("./components/screens/DocumentStudioScreen").then((m) => ({
+    default: m.DocumentStudioScreen,
+  })),
+);
+import type {
+  ChatMessage,
+  Conversation,
+  Doc,
+  Folder,
+} from "./types/models";
+import type {
+  CalendarEvent,
+  FlashcardItem,
+  ProjectItem,
+  TaskItem,
+} from "./types/screens";
 import { clamp, usePersistentState } from "./lib/hooks";
+import { formatError } from "./lib/format";
+import { useTasks } from "./hooks/useTasks";
 import { backend, isDesktopRuntime } from "./lib/backend";
-import { detectActiveLocalProvider } from "./lib/aiProvider";
+import {
+  createLMStudioProvider,
+  createOllamaProvider,
+  detectActiveLocalProvider,
+  diagnoseLocalAI,
+} from "./lib/aiProvider";
+import { listen } from "@tauri-apps/api/event";
 
 const VIEW_LABELS: Record<AppView, string> = {
   home: "Home & Daily Briefing",
   workspace: "Workspace Editor",
-  projects: "Projects",
   tasks: "Tasks & Calendar",
   graph: "Knowledge Graph",
   whiteboard: "Whiteboard",
-  audio: "Audio Workspace",
   "ai-lab": "AI Lab & Models",
   flashcards: "Flashcards & FSRS",
   "study-workspace": "Study Workspace",
   "version-history": "Version History & Diff",
   "context-inspector": "Context Inspector",
+  "doc-studio": "Office & PDF Studio",
   settings: "Settings & Privacy",
 };
-
-function ResizeHandle({
-  onResize,
-  label,
-  testId,
-}: {
-  onResize: (deltaX: number) => void;
-  label: string;
-  testId: string;
-}) {
-  const lastX = useRef<number | null>(null);
-
-  return (
-    <div
-      className="resize-handle"
-      role="separator"
-      aria-orientation="vertical"
-      aria-label={label}
-      data-testid={testId}
-      onPointerDown={(event) => {
-        event.preventDefault();
-        lastX.current = event.clientX;
-        event.currentTarget.setPointerCapture(event.pointerId);
-        document.body.classList.add("is-resizing");
-      }}
-      onPointerMove={(event) => {
-        if (lastX.current === null) return;
-        const delta = event.clientX - lastX.current;
-        lastX.current = event.clientX;
-        onResize(delta);
-      }}
-      onPointerUp={(event) => {
-        lastX.current = null;
-        document.body.classList.remove("is-resizing");
-        try {
-          event.currentTarget.releasePointerCapture(event.pointerId);
-        } catch {
-          /* pointer capture already released */
-        }
-      }}
-      onPointerCancel={() => {
-        lastX.current = null;
-        document.body.classList.remove("is-resizing");
-      }}
-    />
-  );
-}
 
 export default function App() {
   const [theme, setTheme] = usePersistentState<"light" | "dark">("ln:theme", "light");
@@ -119,71 +69,197 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
 
   const [workspaceId, setWorkspaceId] = useState("studio");
-  const [folders, setFolders] = useState<Folder[]>(() =>
-    isDesktopRuntime() ? [] : SAMPLE_FOLDERS,
-  );
-  const [docs, setDocs] = useState<Doc[]>(() =>
-    isDesktopRuntime() ? [] : SAMPLE_DOCS,
-  );
-  const [openTabs, setOpenTabs] = useState<string[]>(() =>
-    isDesktopRuntime() ? [] : ["ch3", "data-plan", "reading-list"],
-  );
-  const [activeDocId, setActiveDocId] = useState<string | null>(() =>
-    isDesktopRuntime() ? null : "ch3",
-  );
+  const [desktopWorkspaces, setDesktopWorkspaces] = useState<
+    { id: string; name: string; detail: string }[]
+  >([]);
+  const [folders, setFolders] = useState<Folder[]>([]);
+  const [docs, setDocs] = useState<Doc[]>([]);
+  const [openTabs, setOpenTabs] = useState<string[]>([]);
+  const [activeDocId, setActiveDocId] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"saved" | "saving">("saved");
+  const [schemaVersion, setSchemaVersion] = useState<number | undefined>(undefined);
+  const [aiOnline, setAiOnline] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiGenerating, setAiGenerating] = useState(false);
+  const aiAbortRef = useRef<AbortController | null>(null);
 
-  const [tasks, setTasks] = useState<TaskItem[]>(() =>
-    isDesktopRuntime() ? [] : SAMPLE_TASKS,
+  const [tasks, setTasks] = useState<TaskItem[]>([]);
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [projects, setProjects] = useState<ProjectItem[]>([]);
+  const [flashcards, setFlashcards] = useState<FlashcardItem[]>(() => {
+    try {
+      const raw = window.localStorage.getItem("ln:flashcards");
+      if (raw) return JSON.parse(raw) as FlashcardItem[];
+    } catch {
+      /* ignore */
+    }
+    return [];
+  });
+  const [contextOverrides, setContextOverrides] = useState<Record<string, boolean>>({});
+  const flashcardDueCount = flashcards.filter(isCardDue).length;
+
+  useEffect(() => {
+    if (!isDesktopRuntime()) return;
+    let cancelled = false;
+    backend
+      .getSetting("context_overrides")
+      .then((raw) => {
+        if (cancelled || !raw) return;
+        const parsed = JSON.parse(raw) as Record<string, boolean>;
+        if (parsed && typeof parsed === "object") setContextOverrides(parsed);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isDesktopRuntime()) return;
+    let cancelled = false;
+    backend
+      .getSetting(`flashcards:${workspaceId}`)
+      .then((raw) => {
+        if (cancelled || !raw) return;
+        const parsed = JSON.parse(raw) as FlashcardItem[];
+        if (Array.isArray(parsed)) setFlashcards(parsed);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceId]);
+
+  const persistFlashcards = useCallback(
+    (next: FlashcardItem[]) => {
+      setFlashcards(next);
+      try {
+        window.localStorage.setItem("ln:flashcards", JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      if (isDesktopRuntime()) {
+        backend.setSetting(`flashcards:${workspaceId}`, JSON.stringify(next)).catch(() => {});
+      }
+    },
+    [workspaceId],
   );
-  const [events, setEvents] = useState(() =>
-    isDesktopRuntime() ? [] : SAMPLE_EVENTS,
+
+  const addFlashcard = useCallback(
+    (deck: string, front: string, back: string, sourceDocId?: string) => {
+      const card: FlashcardItem = {
+        id: `fc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        deck,
+        front,
+        back,
+        interval: "New",
+        ease: 2.5,
+        intervalDays: 0,
+        reps: 0,
+        nextDueAt: new Date().toISOString(),
+        sourceDocId,
+      };
+      persistFlashcards([card, ...flashcards]);
+      showToast("Flashcard added to FSRS queue.");
+    },
+    [flashcards, persistFlashcards], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const [flashcardDueCount, setFlashcardDueCount] = useState(() =>
-    isDesktopRuntime() ? 0 : SAMPLE_FLASHCARDS.length,
+
+  const rateFlashcard = useCallback(
+    (cardId: string, rating: FsrsRating) => {
+      const next = flashcards.map((c) => (c.id === cardId ? computeNextFsrs(c, rating) : c));
+      persistFlashcards(next);
+    },
+    [flashcards, persistFlashcards],
+  );
+
+  const deleteFlashcard = useCallback(
+    (cardId: string) => {
+      persistFlashcards(flashcards.filter((c) => c.id !== cardId));
+      showToast("Flashcard deleted.");
+    },
+    [flashcards, persistFlashcards], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const [explorerOpen, setExplorerOpen] = useState<boolean>(() => window.innerWidth >= 860);
   const [aiOpen, setAiOpen] = useState<boolean>(() => window.innerWidth >= 1180);
 
-  const [selectedModelId, setSelectedModelId] = usePersistentState<string>(
-    "ln:model",
-    SAMPLE_MODELS[0].id,
-  );
-  const [conversations, setConversations] = useState<Conversation[]>(() =>
-    isDesktopRuntime()
-      ? [
-          {
-            id: "conv-default",
-            title: "New conversation",
-            updatedLabel: "Just now",
-            messages: [
-              {
-                id: "m-welcome",
-                role: "assistant",
-                content:
-                  "Ask a question about your active document. Messages are sent strictly to your local Ollama runtime at 127.0.0.1:11434.",
-                isPreview: false,
-                sources: [],
-              },
-            ],
-          },
-        ]
-      : SAMPLE_CONVERSATIONS,
-  );
-  const [activeConversationId, setActiveConversationId] = useState<string>(() =>
-    isDesktopRuntime() ? "conv-default" : SAMPLE_CONVERSATIONS[0].id,
-  );
+  const [selectedModelId, setSelectedModelId] = usePersistentState<string>("ln:model", "");
+  const [liveModels, setLiveModels] = useState<
+    { id: string; label: string; meta: string }[]
+  >([]);
+  const [conversations, setConversations] = useState<Conversation[]>(() => [
+    {
+      id: "conv-default",
+      title: "New conversation",
+      updatedLabel: "Just now",
+      messages: [
+        {
+          id: "m-welcome",
+          role: "assistant",
+          content:
+            "Ask a question about your active document. Messages stay on your device via local LM Studio (127.0.0.1:1234) or Ollama (127.0.0.1:11434).",
+          isPreview: false,
+          sources: [],
+        },
+      ],
+    },
+  ]);
+  const [activeConversationId, setActiveConversationId] = useState<string>("conv-default");
+
+  // Persist AI conversations to SQLite on desktop so chat history survives restarts.
+  useEffect(() => {
+    if (!isDesktopRuntime()) return;
+    let cancelled = false;
+    backend
+      .getSetting(`ai_conversations:${workspaceId}`)
+      .then((raw) => {
+        if (cancelled || !raw) return;
+        const parsed = JSON.parse(raw) as Conversation[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setConversations(parsed);
+          setActiveConversationId(parsed[0].id);
+        }
+      })
+      .catch(() => {
+        /* keep initial conversation */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceId]);
+
+  useEffect(() => {
+    if (!isDesktopRuntime()) return;
+    const timer = window.setTimeout(() => {
+      backend
+        .setSetting(`ai_conversations:${workspaceId}`, JSON.stringify(conversations))
+        .catch(() => {
+          /* ignore */
+        });
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [conversations, workspaceId]);
 
   const [folderModalOpen, setFolderModalOpen] = useState(false);
   const [folderName, setFolderName] = useState("");
 
   const [toast, setToast] = useState<string | null>(null);
+  const [vaultSyncTick, setVaultSyncTick] = useState(0);
+  const [openFileContext, setOpenFileContext] = useState<{ label: string; text: string } | null>(
+    null,
+  );
+  const [studioDocId, setStudioDocId] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
-  const saveTimer = useRef<number | null>(null);
+  const saveTimersRef = useRef<Map<string, number>>(new Map());
 
   const activeDoc = docs.find((doc) => doc.id === activeDocId);
-  const workspace = SAMPLE_WORKSPACES.find((w) => w.id === workspaceId) ?? SAMPLE_WORKSPACES[0];
+  const workspace =
+    desktopWorkspaces.find((w) => w.id === workspaceId) ?? {
+      id: workspaceId,
+      name: "LocalNote",
+      detail: `Local folder · ${docs.length} files`,
+    };
   const currentPreset: LayoutPreset | null =
     LAYOUT_PRESETS.find((preset) => preset.explorer === explorerOpen && preset.ai === aiOpen) ?? null;
 
@@ -194,7 +270,8 @@ export default function App() {
   useEffect(() => {
     return () => {
       if (toastTimer.current) window.clearTimeout(toastTimer.current);
-      if (saveTimer.current) window.clearTimeout(saveTimer.current);
+      saveTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+      saveTimersRef.current.clear();
       document.body.classList.remove("is-resizing");
     };
   }, []);
@@ -225,7 +302,25 @@ export default function App() {
   const showToast = useCallback((message: string) => {
     setToast(message);
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 2400);
+    const isError = /fail|error|unavailable|blocked/i.test(message);
+    toastTimer.current = window.setTimeout(() => setToast(null), isError ? 5000 : 2400);
+  }, []);
+
+  useEffect(() => {
+    if (!isDesktopRuntime()) return;
+    let unlisten: (() => void) | undefined;
+    listen<string>("vault-changed", () => {
+      setVaultSyncTick((n) => n + 1);
+    })
+      .then((fn) => {
+        unlisten = fn;
+      })
+      .catch(() => {
+        /* ignore outside Tauri */
+      });
+    return () => {
+      unlisten?.();
+    };
   }, []);
 
   useEffect(() => {
@@ -233,19 +328,58 @@ export default function App() {
     let cancelled = false;
     (async () => {
       try {
-        const [health, info, integrity, dbTasks, dbEvents, dbFolders, dbDocs] = await Promise.all([
+        const [health, info, integrity, dbWorkspaces, dbTasks, dbEvents, dbFolders, dbDocs, dbProjects] = await Promise.all([
           backend.healthCheck(),
           backend.dbInfo(),
           backend.dbIntegrityCheck(),
-          backend.listTasks(workspaceId).catch(() => []),
-          backend.listEvents(workspaceId).catch(() => []),
-          backend.listFolders(workspaceId).catch(() => []),
-          backend.listDocuments(workspaceId).catch(() => []),
+          backend.listWorkspaces(),
+          backend.listTasks(workspaceId),
+          backend.listEvents(workspaceId),
+          backend.listFolders(workspaceId),
+          backend.listDocuments(workspaceId),
+          backend.listProjects(workspaceId),
         ]);
         if (cancelled) return;
+        setDesktopWorkspaces(
+          dbWorkspaces.map((w) => ({
+            id: w.id,
+            name: w.name,
+            detail: w.root_path,
+          })),
+        );
+        if (cancelled) return;
+        setProjects(
+          dbProjects.map((p) => ({
+            id: p.id,
+            name: p.name,
+            description: p.description,
+            status: p.status,
+            progress: p.progress,
+            updatedLabel: "Saved locally",
+            docIds: dbDocs.filter((d) => d.project_id === p.id).map((d) => d.id),
+            milestones: 0,
+            milestonesDone: 0,
+            color: "accent" as const,
+          })),
+        );
         setFolders(dbFolders.map((f) => ({ id: f.id, name: f.name, parentId: f.parent_id })));
         const loadedDocs: Doc[] = await Promise.all(
           dbDocs.map(async (meta) => {
+            const ext = meta.content_path.split(".").pop()?.toLowerCase() ?? "";
+            const isText = ext === "md" || ext === "txt" || ext === "csv" || ext === "json" || ext === "html";
+            if (!isText) {
+              return {
+                id: meta.id,
+                title: meta.title,
+                kind: meta.kind,
+                folderId: meta.folder_id ?? "inbox",
+                content: "",
+                contentPath: meta.content_path,
+                updatedLabel: ext.toUpperCase() || "File",
+                starred: meta.starred,
+                isPrivate: meta.is_private,
+              };
+            }
             try {
               const [, content] = await backend.readDocument(meta.id);
               return {
@@ -254,6 +388,7 @@ export default function App() {
                 kind: meta.kind,
                 folderId: meta.folder_id ?? "inbox",
                 content,
+                contentPath: meta.content_path,
                 updatedLabel: "On disk",
                 starred: meta.starred,
                 isPrivate: meta.is_private,
@@ -265,6 +400,7 @@ export default function App() {
                 kind: meta.kind,
                 folderId: meta.folder_id ?? "inbox",
                 content: "",
+                contentPath: meta.content_path,
                 updatedLabel: "Missing on disk",
                 starred: meta.starred,
                 isPrivate: meta.is_private,
@@ -273,18 +409,80 @@ export default function App() {
           }),
         );
         if (cancelled) return;
+        setSchemaVersion(info.schema_version);
         setDocs(loadedDocs);
+        // Preload BOTH local AI runtimes (Ollama & LM Studio) + all installed models right on startup.
+        const preloadModels = async () => {
+          const [lmList, olList, savedModel] = await Promise.all([
+            createLMStudioProvider()
+              .listModels(2500)
+              .catch(() => []),
+            createOllamaProvider()
+              .listModels(2500)
+              .catch(() => []),
+            backend.getSetting("ai_model").catch(() => null),
+          ]);
+          if (cancelled) return;
+          const allModels = [...lmList, ...olList].map((m) => ({
+            id: m.id,
+            label: m.name,
+            meta: `${m.provider === "ollama" ? "Ollama" : "LM Studio"} · Live local model`,
+          }));
+          setLiveModels(allModels);
+          setAiOnline(allModels.length > 0);
+          if (allModels.length > 0) {
+            const preferred = savedModel?.trim();
+            const match =
+              (preferred && allModels.find((m) => m.id === preferred)) ||
+              allModels.find((m) => !m.id.toLowerCase().includes("embedding")) ||
+              allModels[0];
+            setSelectedModelId((prev) =>
+              prev && allModels.some((m) => m.id === prev) ? prev : match.id,
+            );
+          }
+        };
+        void preloadModels();
         setTasks(
-          dbTasks.map((t) => ({
-            id: t.id,
-            title: t.title,
-            group: "today",
-            priority: t.priority,
-            dueLabel: t.due_date ?? "Today",
-            done: t.done,
-            projectId: t.project_id ?? undefined,
-            docId: t.doc_id ?? undefined,
-          })),
+          dbTasks.map((t) => {
+            let attachments: string[] = [];
+            if (t.attachments) {
+              try {
+                const parsed = JSON.parse(t.attachments);
+                if (Array.isArray(parsed)) attachments = parsed.map(String);
+              } catch {
+                attachments = [];
+              }
+            }
+            const now = new Date();
+            const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+            const dueDate = t.due_date ?? undefined;
+            const group: TaskItem["group"] = !dueDate
+              ? "backlog"
+              : dueDate <= todayIso
+                ? "today"
+                : "upcoming";
+            return {
+              id: t.id,
+              title: t.title,
+              description: t.description ?? "",
+              group,
+              priority: t.priority,
+              dueLabel: dueDate ?? "Unscheduled",
+              dueDate,
+              startTime: t.start_time ?? undefined,
+              endTime: t.end_time ?? undefined,
+              allDay: Boolean(t.all_day),
+              assignee: t.assignee ?? "",
+              category: (t.category ?? "internal") as TaskItem["category"],
+              status: (t.done ? "done" : (t.status ?? "todo")) as TaskItem["status"],
+              reminder: t.reminder ?? "",
+              recurrence: (t.recurrence ?? "none") as TaskItem["recurrence"],
+              attachments,
+              done: t.done,
+              projectId: t.project_id ?? undefined,
+              docId: t.doc_id ?? undefined,
+            };
+          }),
         );
         setEvents(
           dbEvents.map((ev) => ({
@@ -307,12 +505,202 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [showToast, workspaceId]);
+  }, [showToast, workspaceId, vaultSyncTick]);
 
   const openDoc = useCallback((id: string) => {
+    const target = docs.find((d) => d.id === id);
+    if (!target) {
+      showToast("Document not found in the active workspace.");
+      return;
+    }
+    const ext = (target.contentPath ?? target.title).split(".").pop()?.toLowerCase() ?? "";
+    if (ext === "pdf" || ext === "pptx" || ext === "xlsx" || ext === "xls" || ext === "csv") {
+      setStudioDocId(id);
+      setActiveView("doc-studio");
+      return;
+    }
     setOpenTabs((prev) => (prev.includes(id) ? prev : [...prev, id]));
     setActiveDocId(id);
     setActiveView("workspace");
+  }, [docs, showToast]);
+
+  const toggleStar = useCallback(
+    (id: string) => {
+      const target = docs.find((d) => d.id === id);
+      if (!target) return;
+      const next = !target.starred;
+      setDocs((prev) => prev.map((d) => (d.id === id ? { ...d, starred: next } : d)));
+      if (isDesktopRuntime()) {
+        backend
+          .updateDocumentMeta(id, { starred: next })
+          .catch((err) => {
+            setDocs((prev) => prev.map((d) => (d.id === id ? { ...d, starred: !next } : d)));
+            showToast(`Failed to update star: ${err instanceof Error ? err.message : String(err)}`);
+          });
+      }
+    },
+    [docs, showToast],
+  );
+
+  const deleteDocById = useCallback(
+    (id: string) => {
+      const removed = docs.find((d) => d.id === id);
+      setDocs((prev) => prev.filter((d) => d.id !== id));
+      setOpenTabs((prev) => prev.filter((t) => t !== id));
+      setActiveDocId((prev) => (prev === id ? null : prev));
+      if (isDesktopRuntime()) {
+        backend
+          .deleteDocument(id)
+          .then(() => showToast("Note deleted."))
+          .catch((err) => {
+            if (removed) setDocs((prev) => [removed, ...prev]);
+            showToast(`Delete failed: ${err instanceof Error ? err.message : String(err)}`);
+          });
+      }
+    },
+    [docs, showToast],
+  );
+
+  const refreshModelsNow = useCallback(
+    async (startServerIfOffline = false) => {
+      setAiLoading(true);
+      try {
+        let [lmList, olList] = await Promise.all([
+          createLMStudioProvider()
+            .listModels(2500)
+            .catch(() => []),
+          createOllamaProvider()
+            .listModels(2500)
+            .catch(() => []),
+        ]);
+        if (lmList.length === 0 && olList.length === 0 && startServerIfOffline && isDesktopRuntime()) {
+          showToast("Starting LM Studio server…");
+          try {
+            await backend.startLmStudioServer();
+          } catch (err) {
+            showToast(`Could not start LM Studio: ${formatError(err)}`);
+            setAiOnline(false);
+            return;
+          }
+          await new Promise((r) => window.setTimeout(r, 1200));
+          [lmList, olList] = await Promise.all([
+            createLMStudioProvider()
+              .listModels(4000)
+              .catch(() => []),
+            createOllamaProvider()
+              .listModels(2500)
+              .catch(() => []),
+          ]);
+        }
+        const allModels = [...lmList, ...olList].map((m) => ({
+          id: m.id,
+          label: m.name,
+          meta: `${m.provider === "ollama" ? "Ollama" : "LM Studio"} · Live local model`,
+        }));
+        setLiveModels(allModels);
+        const ready = allModels.length > 0;
+        setAiOnline(ready);
+        if (ready) {
+          const preferred =
+            allModels.find((m) => !m.id.toLowerCase().includes("embedding")) ?? allModels[0];
+          setSelectedModelId((prev) =>
+            prev && allModels.some((m) => m.id === prev) ? prev : preferred.id,
+          );
+          if (startServerIfOffline) showToast(`Ready — loaded ${allModels.length} local model(s).`);
+        } else if (startServerIfOffline) {
+          showToast("No models responded. Open LM Studio or Ollama and verify a model is loaded.");
+        }
+      } finally {
+        setAiLoading(false);
+      }
+    },
+    [setSelectedModelId, showToast],
+  );
+
+  // Live-refresh ALL local AI models immediately and every 10s so starting/stopping LM Studio or Ollama updates UI automatically.
+  useEffect(() => {
+    let cancelled = false;
+    async function refreshModels() {
+      const [lmList, olList] = await Promise.all([
+        createLMStudioProvider()
+          .listModels(2500)
+          .catch(() => []),
+        createOllamaProvider()
+          .listModels(2500)
+          .catch(() => []),
+      ]);
+      if (cancelled) return;
+      const allModels = [...lmList, ...olList].map((m) => ({
+        id: m.id,
+        label: m.name,
+        meta: `${m.provider === "ollama" ? "Ollama" : "LM Studio"} · Live local model`,
+      }));
+      setLiveModels(allModels);
+      setAiOnline(allModels.length > 0);
+      if (allModels.length > 0) {
+        const preferred =
+          allModels.find((m) => !m.id.toLowerCase().includes("embedding")) ?? allModels[0];
+        setSelectedModelId((prev) =>
+          prev && allModels.some((m) => m.id === prev) ? prev : preferred.id,
+        );
+      }
+    }
+    void refreshModels();
+    const timer = window.setInterval(() => {
+      void refreshModels();
+    }, 10_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [setSelectedModelId]);
+
+  const openLocalFolder = useCallback(() => {
+    if (!isDesktopRuntime()) {
+      showToast("Open the desktop app (npm run tauri dev) to pick a local folder.");
+      return;
+    }
+    backend
+      .pickFolder()
+      .then((selectedPath) => {
+        if (!selectedPath) return;
+        const folderName = selectedPath.split(/[/\\]/).filter(Boolean).pop() ?? "My Folder";
+        return backend.openVaultFolder(selectedPath, folderName).then(([ws, report]) => {
+          setOpenTabs([]);
+          setActiveDocId(null);
+          setWorkspaceId(ws.id);
+          setVaultSyncTick((n) => n + 1);
+          setActiveView("workspace");
+          showToast(
+            `Opened “${ws.name}” (${report.docs_indexed} notes, ${report.folders_indexed} folders).`,
+          );
+        });
+      })
+      .catch((err) => {
+        showToast(`Open folder failed: ${formatError(err)}`);
+      });
+  }, [showToast]);
+
+  // Global keyboard shortcuts: Cmd/Ctrl + 1..5 for core views, Cmd/Ctrl + , for Settings.
+  useEffect(() => {
+    const viewKeys: Record<string, AppView> = {
+      "1": "home",
+      "2": "workspace",
+      "3": "study-workspace",
+      "4": "flashcards",
+      "5": "tasks",
+      ",": "settings",
+    };
+    function onKey(e: KeyboardEvent) {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
+      const target = viewKeys[e.key];
+      if (target) {
+        e.preventDefault();
+        setActiveView(target);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   const navigate = useCallback((view: string) => {
@@ -336,27 +724,57 @@ export default function App() {
       ),
     );
     setSaveState("saving");
-    if (saveTimer.current) window.clearTimeout(saveTimer.current);
-    saveTimer.current = window.setTimeout(() => {
-      if (isDesktopRuntime() && patch.content !== undefined) {
-        backend
-          .updateDocument(id, patch.content)
-          .then(() => setSaveState("saved"))
-          .catch((err) => {
-            setSaveState("saved");
-            showToast(`Save failed: ${err instanceof Error ? err.message : String(err)}`);
-          });
-      } else {
+    const existingTimer = saveTimersRef.current.get(id);
+    if (existingTimer) window.clearTimeout(existingTimer);
+    const timer = window.setTimeout(() => {
+      saveTimersRef.current.delete(id);
+      if (!isDesktopRuntime()) {
         setSaveState("saved");
+        return;
       }
+      const jobs: Promise<unknown>[] = [];
+      if (patch.content !== undefined) {
+        jobs.push(backend.updateDocument(id, patch.content));
+      }
+      if (
+        patch.title !== undefined ||
+        patch.isPrivate !== undefined ||
+        patch.starred !== undefined ||
+        patch.folderId !== undefined
+      ) {
+        jobs.push(
+          backend.updateDocumentMeta(id, {
+            title: patch.title,
+            isPrivate: patch.isPrivate,
+            starred: patch.starred,
+            folderId: patch.folderId,
+          }),
+        );
+      }
+      Promise.all(jobs)
+        .then(() => setSaveState("saved"))
+        .catch((err) => {
+          setSaveState("saved");
+          showToast(`Save failed: ${err instanceof Error ? err.message : String(err)}`);
+        });
     }, 600);
+    saveTimersRef.current.set(id, timer);
   }, [showToast]);
 
-  function createDoc() {
+  const renameDoc = useCallback(
+    (id: string, title: string) => {
+      changeDoc(id, { title });
+    },
+    [changeDoc],
+  );
+
+  function createDoc(customTitle?: string) {
     const id = `doc-${Date.now()}`;
+    const prevActive = activeDocId;
+    const title = customTitle?.trim() || "Untitled document";
     const newDoc: Doc = {
       id,
-      title: "Untitled document",
+      title,
       kind: "document",
       folderId: "inbox",
       content: "",
@@ -383,9 +801,12 @@ export default function App() {
           "",
         )
         .then(() => showToast("Document created on disk and in SQLite."))
-        .catch((err) =>
-          showToast(`Create failed: ${err instanceof Error ? err.message : String(err)}`),
-        );
+        .catch((err) => {
+          setDocs((prev) => prev.filter((d) => d.id !== id));
+          setOpenTabs((prev) => prev.filter((t) => t !== id));
+          setActiveDocId(prevActive);
+          showToast(`Create failed: ${err instanceof Error ? err.message : String(err)}`);
+        });
     } else {
       showToast("New document created (browser preview state).");
     }
@@ -412,61 +833,32 @@ export default function App() {
     }
   }
 
-  function toggleTask(id: string) {
-    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
-    if (isDesktopRuntime()) {
-      backend.toggleTask(id).catch((err) => {
-        setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
-        showToast(`Failed to persist task toggle: ${err instanceof Error ? err.message : String(err)}`);
-      });
-    }
-  }
-
-  function addTask(title: string) {
-    const id = `t-${Date.now()}`;
-    const newTask: TaskItem = {
-      id,
-      title,
-      group: "today",
-      priority: "medium",
-      dueLabel: "Today",
-      done: false,
-    };
-    setTasks((prev) => [newTask, ...prev]);
-    if (isDesktopRuntime()) {
-      backend
-        .createTask({
-          id,
-          workspace_id: workspaceId,
-          project_id: null,
-          doc_id: null,
-          title,
-          priority: "medium",
-          due_date: null,
-          done: false,
-        })
-        .then(() => showToast("Task saved to SQLite."))
-        .catch((err) => {
-          setTasks((prev) => prev.filter((t) => t.id !== id));
-          showToast(`Failed to save task: ${err instanceof Error ? err.message : String(err)}`);
-        });
-    } else {
-      showToast("Task added (browser preview state — run `npm run tauri dev` for SQLite persistence).");
-    }
-  }
+  const { toggleTask, addTask, updateTask, deleteTask } = useTasks(
+    workspaceId,
+    setTasks,
+    showToast,
+  );
 
   function togglePrivacy(docId: string) {
+    const target = docs.find((d) => d.id === docId);
+    if (!target) return;
+    const nextPrivate = !target.isPrivate;
     setDocs((prev) =>
-      prev.map((d) => (d.id === docId ? { ...d, isPrivate: !d.isPrivate } : d)),
+      prev.map((d) => (d.id === docId ? { ...d, isPrivate: nextPrivate } : d)),
     );
-    showToast("Privacy setting updated (sample state).");
-  }
-
-  function restoreVersion(content: string, version: string) {
-    if (!activeDocId) return;
-    changeDoc(activeDocId, { content });
-    setActiveView("workspace");
-    showToast(`Restored ${version} into active editor (sample state).`);
+    if (isDesktopRuntime()) {
+      backend
+        .updateDocumentMeta(docId, { isPrivate: nextPrivate })
+        .then(() => showToast(nextPrivate ? "Marked private in SQLite." : "Marked shared in SQLite."))
+        .catch((err) => {
+          setDocs((prev) =>
+            prev.map((d) => (d.id === docId ? { ...d, isPrivate: !nextPrivate } : d)),
+          );
+          showToast(`Failed to update privacy: ${err instanceof Error ? err.message : String(err)}`);
+        });
+    } else {
+      showToast("Privacy setting updated (browser preview state).");
+    }
   }
 
   function applyPreset(preset: LayoutPreset) {
@@ -496,9 +888,23 @@ export default function App() {
     });
   }
 
+  useEffect(() => {
+    function onWindowResize() {
+      const maxExplorer = Math.max(210, Math.min(400, window.innerWidth - 420));
+      const maxAi = Math.max(
+        300,
+        Math.min(540, window.innerWidth - (explorerOpen ? Math.min(explorerWidth, maxExplorer) : 0) - 360),
+      );
+      setExplorerWidth((prev) => clamp(prev, 210, maxExplorer));
+      setAiWidth((prev) => clamp(prev, 300, maxAi));
+    }
+    window.addEventListener("resize", onWindowResize);
+    return () => window.removeEventListener("resize", onWindowResize);
+  }, [explorerOpen, explorerWidth, setAiWidth, setExplorerWidth]);
+
   function selectModel(id: string) {
     setSelectedModelId(id);
-    showToast(`Selected ${id} (visual preview state only).`);
+    showToast(`Active local model: ${id}`);
   }
 
   function newConversation() {
@@ -511,9 +917,10 @@ export default function App() {
         {
           id: `m-${Date.now()}`,
           role: "assistant",
-          content:
-            "Ask a question about the active note, project or tasks. Answers will use your local workspace context once the AI phase is connected.",
-          isPreview: true,
+          content: isDesktopRuntime()
+            ? "Ask a question about your active document. Messages stay on your device via localhost AI."
+            : "Ask a question about the active note (browser preview mode).",
+          isPreview: !isDesktopRuntime(),
           sources: [],
         },
       ],
@@ -530,10 +937,21 @@ export default function App() {
       const pendingMessage: ChatMessage = {
         id: pendingId,
         role: "assistant",
-        content: `Thinking with ${selectedModelId}…`,
+        content: `Thinking with ${selectedModelId || "local model"}…`,
         isPreview: false,
         sources: [],
       };
+
+      // Capture last 8 conversation turns for real multi-turn memory.
+      const activeConv = conversations.find((c) => c.id === activeConversationId);
+      const historyTurns = (activeConv?.messages ?? [])
+        .filter((m) => !m.content.startsWith("Thinking with "))
+        .slice(-8)
+        .map((m) => ({
+          role: m.role as "user" | "assistant",
+          content: m.content.slice(0, 1200),
+        }));
+
       setConversations((prev) =>
         prev.map((conversation) => {
           if (conversation.id !== activeConversationId) return conversation;
@@ -550,28 +968,148 @@ export default function App() {
         }),
       );
 
+      // Smart cross-vault retrieval: rank non-private notes by keyword overlap + active doc priority.
+      const terms = Array.from(
+        new Set(
+          text
+            .toLowerCase()
+            .split(/[^a-z0-9]+/)
+            .filter((w) => w.length >= 3),
+        ),
+      );
+      const authorizedDocs = docs.filter((d) => !d.isPrivate && contextOverrides[d.id] !== false);
+      const ranked = authorizedDocs
+        .map((d) => {
+          const hay = `${d.title} ${d.content}`.toLowerCase();
+          let score = d.id === activeDoc?.id ? 10 : 0;
+          for (const t of terms) {
+            if (hay.includes(t)) score += 2;
+          }
+          return { doc: d, score };
+        })
+        .filter((x) => x.score > 0 || x.doc.id === activeDoc?.id)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 4);
+
+      const fileBlock = openFileContext
+        ? `\n\n### Currently Open File: ${openFileContext.label}\n${openFileContext.text}`
+        : "";
+
       const contextBlock =
-        activeDoc && !activeDoc.isPrivate
-          ? `Active document ("${activeDoc.title}"):\n${activeDoc.content.slice(0, 3000)}`
-          : "No active shared document (private notes are excluded).";
+        (ranked.length > 0
+          ? ranked
+              .map(
+                ({ doc }) =>
+                  `### Note: "${doc.title}"${doc.id === activeDoc?.id ? " (ACTIVE)" : ""}\n${doc.content.slice(0, doc.id === activeDoc?.id ? 3200 : 900)}`,
+              )
+              .join("\n\n")
+          : "No authorized shared notes matched (private notes are always excluded).") + fileBlock;
+
+      const usedSources = ranked.map(({ doc }) => ({
+        id: `src-${now}-${doc.id}`,
+        title: doc.title,
+        kind: "note" as const,
+        docId: doc.id,
+      }));
 
       detectActiveLocalProvider(selectedModelId)
         .then(async (detected) => {
           if (!detected) {
+            const diag = await diagnoseLocalAI();
+            if (diag.status === "no_model") {
+              throw new Error(
+                `${diag.provider === "lmstudio" ? "LM Studio" : "Ollama"} is running, but no chat model is loaded. Load a model in ${diag.provider === "lmstudio" ? "LM Studio" : "Ollama"} first.`,
+              );
+            }
             throw new Error(
-              "No local AI runtime is running. Start LM Studio (127.0.0.1:1234) or Ollama (127.0.0.1:11434).",
+              "No local AI server is running. Click Load model to start LM Studio (127.0.0.1:1234) or start Ollama (127.0.0.1:11434).",
             );
           }
-          const reply = await detected.provider.chat({
-            model: detected.model,
-            messages: [
-              {
-                role: "system",
-                content: `You are LocalNote's offline local assistant. Answer concisely using only this authorized workspace context:\n\n${contextBlock}`,
-              },
-              { role: "user", content: text },
-            ],
-          });
+
+          aiAbortRef.current?.abort();
+          const controller = new AbortController();
+          aiAbortRef.current = controller;
+          setAiGenerating(true);
+
+          const reply = await detected.provider.streamChat(
+            {
+              model: detected.model,
+              signal: controller.signal,
+              messages: [
+                {
+                  role: "system",
+                  content:
+                    `You are LocalNote's offline local assistant with permission to edit the active shared note when the user asks you to add, write, update, organize, or remove content.\n` +
+                    `- To ADD text at the end: <note_append>...</note_append>\n` +
+                    `- For a SMALL targeted edit (preferred for long notes): <note_find_replace><find>exact text</find><replace>new text</replace></note_find_replace>\n` +
+                    `- To REWRITE the whole note: <note_replace>...</note_replace>\n` +
+                    `- Never emit edit tags unless the user asks to change their note.\n\n` +
+                    `Authorized workspace context:\n${contextBlock}`,
+                },
+                ...historyTurns,
+                { role: "user", content: text },
+              ],
+            },
+            (partial) => {
+              setConversations((prev) =>
+                prev.map((c) =>
+                  c.id !== activeConversationId
+                    ? c
+                    : {
+                        ...c,
+                        messages: c.messages.map((m) =>
+                          m.id === pendingId ? { ...m, content: partial } : m,
+                        ),
+                      },
+                ),
+              );
+            },
+          );
+          setAiGenerating(false);
+          aiAbortRef.current = null;
+
+          // Apply <note_find_replace>, <note_replace>, or <note_append> with one-click undo snapshot.
+          let displayReply = reply || "(Empty response from local model)";
+          let undoEdit: ChatMessage["undoEdit"] | undefined;
+          if (activeDoc && !activeDoc.isPrivate) {
+            const findReplaceMatch = reply.match(
+              /<note_find_replace>\s*<find>([\s\S]*?)<\/find>\s*<replace>([\s\S]*?)<\/replace>\s*<\/note_find_replace>/i,
+            );
+            const replaceMatch = reply.match(/<note_replace>([\s\S]*?)<\/note_replace>/i);
+            const appendMatch = reply.match(/<note_append>([\s\S]*?)<\/note_append>/i);
+            const prevContent = activeDoc.content;
+
+            if (findReplaceMatch) {
+              const findStr = findReplaceMatch[1];
+              const repStr = findReplaceMatch[2];
+              if (findStr && prevContent.includes(findStr)) {
+                changeDoc(activeDoc.id, { content: prevContent.replace(findStr, repStr) });
+                undoEdit = { docId: activeDoc.id, docTitle: activeDoc.title, previousContent: prevContent };
+                const cleaned = reply.replace(findReplaceMatch[0], "").trim();
+                displayReply = `${cleaned ? `${cleaned}\n\n` : ""}✅ Edited “${activeDoc.title}” on disk.`;
+                showToast(`AI edited “${activeDoc.title}”.`);
+              } else {
+                const cleaned = reply.replace(findReplaceMatch[0], "").trim();
+                displayReply = `${cleaned ? `${cleaned}\n\n` : ""}⚠️ Could not find exact text to replace in “${activeDoc.title}”.`;
+              }
+            } else if (replaceMatch) {
+              const updated = replaceMatch[1].replace(/^\n+|\n+$/g, "");
+              changeDoc(activeDoc.id, { content: updated });
+              undoEdit = { docId: activeDoc.id, docTitle: activeDoc.title, previousContent: prevContent };
+              const cleaned = reply.replace(replaceMatch[0], "").trim();
+              displayReply = `${cleaned ? `${cleaned}\n\n` : ""}✅ Updated “${activeDoc.title}” on disk.`;
+              showToast(`AI updated “${activeDoc.title}”.`);
+            } else if (appendMatch) {
+              const addition = appendMatch[1].replace(/^\n+|\n+$/g, "");
+              const sep = prevContent.trim().length > 0 ? "\n\n" : "";
+              changeDoc(activeDoc.id, { content: `${prevContent}${sep}${addition}` });
+              undoEdit = { docId: activeDoc.id, docTitle: activeDoc.title, previousContent: prevContent };
+              const cleaned = reply.replace(appendMatch[0], "").trim();
+              displayReply = `${cleaned ? `${cleaned}\n\n` : ""}✅ Added to “${activeDoc.title}”.`;
+              showToast(`AI added content to “${activeDoc.title}”.`);
+            }
+          }
+
           setConversations((prev) =>
             prev.map((c) =>
               c.id !== activeConversationId
@@ -582,11 +1120,9 @@ export default function App() {
                       m.id === pendingId
                         ? {
                             ...m,
-                            content: reply || "(Empty response from local model)",
-                            sources:
-                              activeDoc && !activeDoc.isPrivate
-                                ? [{ id: `src-${now}`, title: activeDoc.title, kind: "note", docId: activeDoc.id }]
-                                : [],
+                            content: displayReply,
+                            undoEdit,
+                            sources: usedSources,
                           }
                         : m,
                     ),
@@ -595,7 +1131,10 @@ export default function App() {
           );
         })
         .catch((err) => {
-          const msg = err instanceof Error ? err.message : String(err);
+          setAiGenerating(false);
+          aiAbortRef.current = null;
+          const aborted = err instanceof DOMException && err.name === "AbortError";
+          const msg = aborted ? "Stopped." : err instanceof Error ? err.message : String(err);
           setConversations((prev) =>
             prev.map((c) =>
               c.id !== activeConversationId
@@ -606,7 +1145,11 @@ export default function App() {
                       m.id === pendingId
                         ? {
                             ...m,
-                            content: `Local AI error: ${msg}`,
+                            content: aborted
+                              ? m.content && !m.content.startsWith("Thinking with ")
+                                ? `${m.content}\n\n_(Stopped)_`
+                                : "_(Stopped)_"
+                              : `Local AI error: ${msg}`,
                           }
                         : m,
                     ),
@@ -615,7 +1158,7 @@ export default function App() {
           );
         });
     },
-    [activeConversationId, activeDoc, selectedModelId],
+    [activeConversationId, activeDoc, contextOverrides, docs, conversations, selectedModelId, changeDoc, showToast, openFileContext],
   );
 
   const topbarTitle =
@@ -637,6 +1180,12 @@ export default function App() {
             explorerOpen={explorerOpen}
             aiOpen={aiOpen}
             currentPreset={currentPreset}
+            showWorkspaceControls={
+              activeView === "workspace" ||
+              activeView === "graph" ||
+              activeView === "version-history" ||
+              activeView === "doc-studio"
+            }
             onToggleExplorer={() => setExplorerOpen((value) => !value)}
             onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")}
             onToggleAi={() => setAiOpen((value) => !value)}
@@ -644,52 +1193,110 @@ export default function App() {
           />
 
           <div className="workspace">
-            {activeView === "workspace" && explorerOpen ? (
+            {(activeView === "workspace" || activeView === "graph" || activeView === "version-history" || activeView === "doc-studio") && explorerOpen ? (
               <>
                 <Explorer
                   width={explorerWidth}
                   activeDocId={activeDocId}
                   docs={docs}
                   folders={folders}
-                  recents={isDesktopRuntime() ? docs.slice(0, 5).map((d) => d.id) : SAMPLE_RECENTS}
+                  recents={docs.slice(0, 5).map((d) => d.id)}
                   workspaceId={workspaceId}
                   workspaces={
-                    isDesktopRuntime()
-                      ? [{ id: workspaceId, name: workspace.name, detail: `Local folder · ${docs.length} files` }]
-                      : SAMPLE_WORKSPACES
+                    desktopWorkspaces.length > 0
+                      ? desktopWorkspaces
+                      : [{ id: workspaceId, name: workspace.name, detail: `Local folder · ${docs.length} files` }]
                   }
                   onOpenDoc={openDoc}
                   onWorkspaceChange={(id) => {
+                    setOpenTabs([]);
+                    setActiveDocId(null);
                     setWorkspaceId(id);
-                    showToast("Workspace switched (sample data).");
+                    setVaultSyncTick((n) => n + 1);
+                    showToast("Switched local folder.");
                   }}
                   onCreateDoc={createDoc}
                   onCreateFolder={() => {
                     setFolderName("");
                     setFolderModalOpen(true);
                   }}
+                  onOpenLocalFolder={openLocalFolder}
+                  onToggleStar={toggleStar}
+                  onRenameDoc={renameDoc}
+                  onDeleteDoc={deleteDocById}
                 />
                 <ResizeHandle
                   label="Resize explorer"
                   testId="resize-explorer"
                   onResize={handleResizeExplorer}
+                  onReset={() => setExplorerWidth(268)}
                 />
               </>
             ) : null}
 
-            {activeView === "workspace" ? (
-              <Editor
-                docs={docs}
-                folders={folders}
-                activeDocId={activeDocId}
-                activeDoc={activeDoc}
-                openTabs={openTabs}
-                saveState={saveState}
-                onOpenDoc={openDoc}
-                onCloseTab={closeTab}
-                onCreateDoc={createDoc}
-                onChangeDoc={changeDoc}
-              />
+            {activeView === "workspace" || activeView === "graph" || activeView === "version-history" || activeView === "doc-studio" ? (
+              <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
+                <div className="view-subnav" role="tablist" aria-label="Notes view mode">
+                  <div className="ln-tabs">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeView === "workspace"}
+                      className={`ln-tab${activeView === "workspace" ? " is-active" : ""}`}
+                      onClick={() => setActiveView("workspace")}
+                    >
+                      Editor
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeView === "doc-studio"}
+                      className={`ln-tab${activeView === "doc-studio" ? " is-active" : ""}`}
+                      onClick={() => setActiveView("doc-studio")}
+                    >
+                      PDF / Excel / PPTX
+                    </button>
+                  </div>
+                  {openFileContext ? (
+                    <span className="ln-badge ln-badge--accent" title="Attached to AI context">
+                      AI reading: {openFileContext.label}
+                    </span>
+                  ) : null}
+                </div>
+                {activeView === "workspace" ? (
+                  <Editor
+                    docs={docs}
+                    folders={folders}
+                    activeDocId={activeDocId}
+                    activeDoc={activeDoc}
+                    openTabs={openTabs}
+                    saveState={saveState}
+                    onOpenDoc={openDoc}
+                    onCloseTab={closeTab}
+                    onCreateDoc={() => createDoc()}
+                    onCreateDocWithTitle={(title) => createDoc(title)}
+                    onChangeDoc={changeDoc}
+                    onTogglePrivacy={togglePrivacy}
+                    onCreateFlashcard={addFlashcard}
+                  />
+                ) : (
+                  <Suspense
+                    fallback={
+                      <div className="ln-empty" style={{ margin: 24 }}>
+                        Loading PDF / Office Studio…
+                      </div>
+                    }
+                  >
+                    <DocumentStudioScreen
+                      autoOpenDocId={studioDocId}
+                      onToast={showToast}
+                      onContextChange={(label, text) =>
+                        setOpenFileContext(label ? { label, text } : null)
+                      }
+                    />
+                  </Suspense>
+                )}
+              </div>
             ) : null}
 
             {activeView === "home" ? (
@@ -705,125 +1312,168 @@ export default function App() {
               />
             ) : null}
 
-            {activeView === "projects" ? (
-              <ProjectsScreen
-                projects={isDesktopRuntime() ? [] : SAMPLE_PROJECTS}
-                docs={docs}
-                onOpenDoc={openDoc}
-                onToast={showToast}
-              />
-            ) : null}
-
             {activeView === "tasks" ? (
               <TasksCalendarScreen
+                workspaceId={workspaceId}
                 tasks={tasks}
                 events={events}
+                projects={projects}
+                docs={docs}
                 onToggleTask={toggleTask}
                 onAddTask={addTask}
+                onUpdateTask={updateTask}
+                onDeleteTask={deleteTask}
                 onOpenDoc={openDoc}
+                onOpenCase={() => {
+                  setActiveView("workspace");
+                }}
               />
             ) : null}
 
-            {activeView === "whiteboard" ? (
-              <WhiteboardScreen initialCards={isDesktopRuntime() ? [] : SAMPLE_WHITEBOARD_CARDS} onOpenDoc={openDoc} />
-            ) : null}
-
-            {activeView === "graph" ? (
-              <KnowledgeGraphScreen docs={docs} onOpenDoc={openDoc} />
-            ) : null}
-
-            {activeView === "ai-lab" ? (
-              <AILabScreen
-                models={SAMPLE_MODELS}
-                selectedModelId={selectedModelId}
-                onSelectModel={selectModel}
-                onToast={showToast}
-              />
-            ) : null}
-
-            {activeView === "settings" ? (
-              <SettingsScreen
-                theme={theme}
-                docs={docs}
-                onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")}
-                onTogglePrivacy={togglePrivacy}
-                onToast={showToast}
-              />
-            ) : null}
-
-            {activeView === "audio" ? (
-              <AudioWorkspaceScreen
-                recordings={isDesktopRuntime() ? [] : SAMPLE_RECORDINGS}
-                onOpenDoc={openDoc}
-                onToast={showToast}
-              />
-            ) : null}
-
-            {activeView === "flashcards" ? (
-              <FlashcardsScreen
-                cards={isDesktopRuntime() ? [] : SAMPLE_FLASHCARDS}
-                onOpenDoc={openDoc}
-                onCompleteCount={setFlashcardDueCount}
-              />
-            ) : null}
-
-            {activeView === "version-history" ? (
-              <VersionHistoryScreen
-                docTitle={activeDoc?.title ?? "Untitled"}
-                versions={isDesktopRuntime() ? [] : SAMPLE_VERSIONS}
-                onRestore={restoreVersion}
-              />
-            ) : null}
-
-            {activeView === "context-inspector" ? (
-              <ContextInspectorScreen
-                initialSources={
-                  isDesktopRuntime()
-                    ? [
-                        ...docs.map((d) => ({
-                          id: d.id,
-                          title: d.title,
-                          kind: "note" as const,
-                          tokens: Math.max(1, Math.ceil(d.content.length / 4)),
-                          included: !d.isPrivate,
-                          reason: d.isPrivate ? "Private note" : undefined,
-                          docId: d.id,
+            {activeView === "settings" || activeView === "ai-lab" || activeView === "context-inspector" ? (
+              <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
+                <div className="view-subnav" role="tablist" aria-label="Settings sections">
+                  <div className="ln-tabs">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeView === "settings"}
+                      className={`ln-tab${activeView === "settings" ? " is-active" : ""}`}
+                      onClick={() => setActiveView("settings")}
+                    >
+                      General &amp; Vault
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeView === "ai-lab"}
+                      className={`ln-tab${activeView === "ai-lab" ? " is-active" : ""}`}
+                      onClick={() => setActiveView("ai-lab")}
+                    >
+                      AI Lab
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeView === "context-inspector"}
+                      className={`ln-tab${activeView === "context-inspector" ? " is-active" : ""}`}
+                      onClick={() => setActiveView("context-inspector")}
+                    >
+                      Context Inspector
+                    </button>
+                  </div>
+                </div>
+                {activeView === "settings" ? (
+                  <SettingsScreen
+                    theme={theme}
+                    docs={docs}
+                    onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")}
+                    onTogglePrivacy={togglePrivacy}
+                    onVaultOpened={(newWsId) => {
+                      setOpenTabs([]);
+                      setActiveDocId(null);
+                      setWorkspaceId(newWsId);
+                      setVaultSyncTick((n) => n + 1);
+                      setActiveView("workspace");
+                    }}
+                    onToast={showToast}
+                  />
+                ) : activeView === "ai-lab" ? (
+                  <AILabScreen
+                    models={liveModels}
+                    selectedModelId={selectedModelId}
+                    onSelectModel={selectModel}
+                    onToast={showToast}
+                  />
+                ) : (
+                  <ContextInspectorScreen
+                    initialSources={[
+                      ...docs.map((d) => ({
+                        id: d.id,
+                        title: d.title,
+                        kind: "note" as const,
+                        tokens: Math.max(1, Math.ceil(d.content.length / 4)),
+                        included: !d.isPrivate,
+                        reason: d.isPrivate ? "Private note" : undefined,
+                        docId: d.id,
+                      })),
+                      ...tasks
+                        .filter((t) => !t.done)
+                        .map((t) => ({
+                          id: t.id,
+                          title: t.title,
+                          kind: "task" as const,
+                          tokens: Math.max(1, Math.ceil(t.title.length / 4)),
+                          included: true,
                         })),
-                        ...tasks
-                          .filter((t) => !t.done)
-                          .map((t) => ({
-                            id: t.id,
-                            title: t.title,
-                            kind: "task" as const,
-                            tokens: Math.max(1, Math.ceil(t.title.length / 4)),
-                            included: true,
-                          })),
-                      ]
-                    : SAMPLE_CONTEXT_SOURCES
-                }
-                onOpenDoc={openDoc}
-              />
+                    ]}
+                    onOpenDoc={openDoc}
+                    onOverridesChange={setContextOverrides}
+                  />
+                )}
+              </div>
             ) : null}
 
-            {activeView === "study-workspace" ? (
-              <StudyWorkspaceScreen
-                doc={activeDoc}
-                highlights={isDesktopRuntime() ? [] : SAMPLE_HIGHLIGHTS}
-                onOpenFlashcards={() => setActiveView("flashcards")}
-                onOpenDoc={openDoc}
-              />
+            {activeView === "study-workspace" || activeView === "flashcards" ? (
+              <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
+                <div className="view-subnav" role="tablist" aria-label="Study mode">
+                  <div className="ln-tabs">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeView === "study-workspace"}
+                      className={`ln-tab${activeView === "study-workspace" ? " is-active" : ""}`}
+                      onClick={() => setActiveView("study-workspace")}
+                    >
+                      Study
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeView === "flashcards"}
+                      className={`ln-tab${activeView === "flashcards" ? " is-active" : ""}`}
+                      onClick={() => setActiveView("flashcards")}
+                    >
+                      Flashcards
+                    </button>
+                  </div>
+                </div>
+                {activeView === "study-workspace" ? (
+                  <StudyWorkspaceScreen
+                    workspaceId={workspaceId}
+                    folders={folders}
+                    docs={docs}
+                    doc={activeDoc}
+                    highlights={[]}
+                    onOpenFlashcards={() => setActiveView("flashcards")}
+                    onOpenDoc={openDoc}
+                    onChangeDoc={changeDoc}
+                    onCreateFlashcard={addFlashcard}
+                    onToast={showToast}
+                  />
+                ) : (
+                  <FlashcardsScreen
+                    cards={flashcards}
+                    onRateCard={rateFlashcard}
+                    onAddCard={addFlashcard}
+                    onDeleteCard={deleteFlashcard}
+                    onOpenDoc={openDoc}
+                  />
+                )}
+              </div>
             ) : null}
 
-            {activeView === "workspace" && aiOpen ? (
+            {(activeView === "workspace" || activeView === "graph" || activeView === "version-history" || activeView === "doc-studio") && aiOpen ? (
               <>
                 <ResizeHandle
                   label="Resize AI panel"
                   testId="resize-ai"
                   onResize={handleResizeAi}
+                  onReset={() => setAiWidth(372)}
                 />
                 <AiPanel
                   width={aiWidth}
-                  models={SAMPLE_MODELS}
+                  models={liveModels.filter((m) => !m.id.toLowerCase().includes("embedding"))}
                   selectedModelId={selectedModelId}
                   onSelectModel={selectModel}
                   conversations={conversations}
@@ -832,6 +1482,34 @@ export default function App() {
                   onNewConversation={newConversation}
                   onSendMessage={sendMessage}
                   activeDocTitle={activeDoc?.title ?? ""}
+                  aiOnline={aiOnline}
+                  aiLoading={aiLoading}
+                  aiGenerating={aiGenerating}
+                  onStopGeneration={() => {
+                    aiAbortRef.current?.abort();
+                    setAiGenerating(false);
+                  }}
+                  onUndoAiEdit={(docId, previousContent, messageId) => {
+                    changeDoc(docId, { content: previousContent });
+                    setConversations((prev) =>
+                      prev.map((c) =>
+                        c.id !== activeConversationId
+                          ? c
+                          : {
+                              ...c,
+                              messages: c.messages.map((m) =>
+                                m.id === messageId
+                                  ? { ...m, undoEdit: undefined, content: `${m.content}\n\n↩️ Undone.` }
+                                  : m,
+                              ),
+                            },
+                      ),
+                    );
+                    showToast("Reverted AI edit.");
+                  }}
+                  onStartLmStudio={() => {
+                    void refreshModelsNow(true);
+                  }}
                   onOpenDoc={openDoc}
                   onClose={() => setAiOpen(false)}
                   onToast={showToast}
@@ -840,7 +1518,12 @@ export default function App() {
             ) : null}
           </div>
 
-          <StatusBar modelId={selectedModelId} saveState={saveState} />
+          <StatusBar
+            modelId={selectedModelId}
+            saveState={saveState}
+            schemaVersion={schemaVersion}
+            aiOnline={aiOnline}
+          />
         </div>
       </div>
 
@@ -848,7 +1531,6 @@ export default function App() {
         open={searchOpen}
         docs={docs}
         tasks={tasks}
-        projects={SAMPLE_PROJECTS}
         onClose={() => setSearchOpen(false)}
         onOpenDoc={openDoc}
         onNavigate={navigate}
@@ -896,7 +1578,11 @@ export default function App() {
                   value={folderName}
                   onChange={(event) => setFolderName(event.target.value)}
                 />
-                <span className="ln-hint">Sample data only. Nothing is written to disk in this phase.</span>
+                <span className="ln-hint">
+                  {isDesktopRuntime()
+                    ? "Saved to your local SQLite database."
+                    : "Browser preview only. Run inside the desktop app to persist."}
+                </span>
               </div>
             </div>
             <div className="ln-modal-foot">

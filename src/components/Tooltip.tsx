@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 interface TooltipProps {
   label: string;
   shortcut?: string;
-  side?: "top" | "bottom";
+  side?: "top" | "bottom" | "right";
   children: ReactNode;
 }
 
@@ -24,11 +24,13 @@ export function Tooltip({ label, shortcut, side = "bottom", children }: TooltipP
       const node = anchorRef.current;
       if (!node) return;
       const rect = node.getBoundingClientRect();
-      setPosition(
-        side === "top"
-          ? { x: rect.left + rect.width / 2, y: rect.top - 6 }
-          : { x: rect.left + rect.width / 2, y: rect.bottom + 6 },
-      );
+      if (side === "right") {
+        setPosition({ x: rect.right + 10, y: rect.top + rect.height / 2 });
+      } else if (side === "top") {
+        setPosition({ x: Math.max(12, rect.left + rect.width / 2), y: rect.top - 6 });
+      } else {
+        setPosition({ x: Math.max(12, rect.left + rect.width / 2), y: rect.bottom + 6 });
+      }
     }, 350);
   }
 

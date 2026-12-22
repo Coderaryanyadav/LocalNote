@@ -18,23 +18,23 @@
     Menlo, Consolas, monospace;
   --ln-font-serif: "New York", ui-serif, Georgia, "Times New Roman", serif;
 
-  /* Type scale: size / line height pairs */
-  --ln-text-2xs: 0.6875rem; /* 11px */
-  --ln-leading-2xs: 1rem; /* 16px */
-  --ln-text-xs: 0.75rem; /* 12px */
-  --ln-leading-xs: 1.125rem; /* 18px */
-  --ln-text-sm: 0.8125rem; /* 13px — default UI text */
-  --ln-leading-sm: 1.25rem; /* 20px */
-  --ln-text-base: 0.875rem; /* 14px — editor body */
-  --ln-leading-base: 1.375rem; /* 22px */
-  --ln-text-md: 1rem; /* 16px */
-  --ln-leading-md: 1.5rem; /* 24px */
-  --ln-text-lg: 1.25rem; /* 20px */
-  --ln-leading-lg: 1.75rem; /* 28px */
-  --ln-text-xl: 1.5rem; /* 24px */
-  --ln-leading-xl: 2rem; /* 32px */
-  --ln-text-2xl: 2rem; /* 32px */
-  --ln-leading-2xl: 2.5rem; /* 40px */
+  /* Fluid responsive type scale: adapts cleanly from laptops to large displays */
+  --ln-text-2xs: clamp(0.8125rem, 0.78rem + 0.14vw, 0.875rem); /* 13px -> 14px */
+  --ln-leading-2xs: 1.25rem;
+  --ln-text-xs: clamp(0.875rem, 0.84rem + 0.16vw, 0.95rem); /* 14px -> 15.2px */
+  --ln-leading-xs: 1.35rem;
+  --ln-text-sm: clamp(0.95rem, 0.9rem + 0.22vw, 1.0625rem); /* 15.2px -> 17px — default UI text */
+  --ln-leading-sm: 1.48rem;
+  --ln-text-base: clamp(1.03rem, 0.97rem + 0.26vw, 1.15rem); /* 16.5px -> 18.4px — editor body */
+  --ln-leading-base: 1.65rem;
+  --ln-text-md: clamp(1.15rem, 1.08rem + 0.28vw, 1.3rem);
+  --ln-leading-md: 1.75rem;
+  --ln-text-lg: clamp(1.35rem, 1.22rem + 0.42vw, 1.65rem);
+  --ln-leading-lg: 2rem;
+  --ln-text-xl: clamp(1.7rem, 1.5rem + 0.6vw, 2.1rem);
+  --ln-leading-xl: 2.4rem;
+  --ln-text-2xl: clamp(2.15rem, 1.85rem + 0.85vw, 2.7rem);
+  --ln-leading-2xl: 2.95rem;
 
   --ln-weight-regular: 400;
   --ln-weight-medium: 500;
@@ -67,15 +67,15 @@
   --ln-radius-full: 999px;
 
   /* ---------- Layout metrics ---------- */
-  --ln-rail-width: 48px;
-  --ln-sidebar-width: 264px;
-  --ln-right-panel-width: 360px;
-  --ln-topbar-height: 40px;
-  --ln-tabbar-height: 34px;
-  --ln-statusbar-height: 24px;
-  --ln-control-sm: 28px;
-  --ln-control-md: 32px;
-  --ln-control-lg: 36px;
+  --ln-rail-width: clamp(54px, 4vw, 64px);
+  --ln-sidebar-width: clamp(276px, 21vw, 340px);
+  --ln-right-panel-width: clamp(360px, 26vw, 460px);
+  --ln-topbar-height: clamp(48px, 3.6vw, 54px);
+  --ln-tabbar-height: 42px;
+  --ln-statusbar-height: 30px;
+  --ln-control-sm: 32px;
+  --ln-control-md: 38px;
+  --ln-control-lg: 44px;
   --ln-icon-sm: 14px;
   --ln-icon-md: 16px;
   --ln-icon-lg: 20px;
@@ -173,28 +173,28 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* ---------- Colors: surfaces (dark) ---------- */
-  --ln-color-bg: #121310;
-  --ln-color-bg-subtle: #171815;
-  --ln-color-surface: #1b1d19;
-  --ln-color-surface-raised: #22241f;
-  --ln-color-surface-sunken: #0e0f0d;
-  --ln-color-surface-hover: #252823;
-  --ln-color-surface-active: #2e322b;
-  --ln-color-surface-selected: #14332e;
-  --ln-color-overlay: rgba(0, 0, 0, 0.55);
+  /* ---------- Colors: Obsidian matte charcoal (dark) ---------- */
+  --ln-color-bg: #1e1e1e;
+  --ln-color-bg-subtle: #161616;
+  --ln-color-surface: #222222;
+  --ln-color-surface-raised: #262626;
+  --ln-color-surface-sunken: #141414;
+  --ln-color-surface-hover: #2a2a2a;
+  --ln-color-surface-active: #333333;
+  --ln-color-surface-selected: #2f2f2f;
+  --ln-color-overlay: rgba(0, 0, 0, 0.65);
 
   /* ---------- Colors: borders (dark) ---------- */
-  --ln-color-border-subtle: #22251f;
-  --ln-color-border: #2c302a;
-  --ln-color-border-strong: #42473e;
+  --ln-color-border-subtle: #242424;
+  --ln-color-border: #2e2e2e;
+  --ln-color-border-strong: #444444;
 
   /* ---------- Colors: text (dark) ---------- */
-  --ln-color-text: #eceae3;
-  --ln-color-text-secondary: #aba79c;
-  --ln-color-text-tertiary: #837f75;
-  --ln-color-text-disabled: #5f5c54;
-  --ln-color-text-inverse: #121310;
+  --ln-color-text: #e6e6e6;
+  --ln-color-text-secondary: #9c9c9c;
+  --ln-color-text-tertiary: #737373;
+  --ln-color-text-disabled: #555555;
+  --ln-color-text-inverse: #1e1e1e;
   --ln-color-text-on-accent: #f5fffd;
 
   /* ---------- Colors: accent — Verdigris (dark) ---------- */

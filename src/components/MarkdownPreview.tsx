@@ -5,7 +5,10 @@ import type { ReactNode } from "react";
 // headings, paragraphs, bold, italic, inline code, links, wiki links, lists,
 // blockquotes, fenced code blocks, tables and horizontal rules.
 
-function renderInline(text: string): ReactNode[] {
+function renderInline(
+  text: string,
+  onOpenWikiLink?: (target: string) => void,
+): ReactNode[] {
   const pattern = /(`[^`]+`|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\s][^*]*\*|\[\[[^\]]+\]\]|\[[^\]]+\]\([^)]+\))/g;
   const parts = text.split(pattern).filter((part) => part !== "");
   return parts.map((part, index) => {
@@ -30,9 +33,26 @@ function renderInline(text: string): ReactNode[] {
       return <em key={index}>{part.slice(1, -1)}</em>;
     }
     if (part.startsWith("[[") && part.endsWith("]]")) {
+      const inner = part.slice(2, -2);
+      const [rawTarget, rawAlias] = inner.split("|");
+      const target = (rawTarget ?? "").trim();
+      const label = (rawAlias ?? rawTarget ?? "").trim();
+      if (onOpenWikiLink && target) {
+        return (
+          <button
+            type="button"
+            className="md-wiki-link md-wiki-link-btn"
+            key={index}
+            title={`Open note: ${target}`}
+            onClick={() => onOpenWikiLink(target)}
+          >
+            {label}
+          </button>
+        );
+      }
       return (
         <span className="md-wiki-link" key={index}>
-          {part.slice(2, -2)}
+          {label}
         </span>
       );
     }
@@ -52,7 +72,7 @@ type Block = { type: "ul" | "ol"; items: string[] };
 
 function isBlockStart(line: string) {
   return (
-    /^#{1,3}\s+/.test(line) ||
+    /^#{1,6}\s+/.test(line) ||
     /^[-*]\s+/.test(line) ||
     /^\d+\.\s+/.test(line) ||
     /^>\s?/.test(line) ||
@@ -71,7 +91,7 @@ function parseTableRow(line: string) {
     .map((cell) => cell.trim());
 }
 
-function renderBlocks(markdown: string): ReactNode[] {
+function renderBlocks(markdown: string, onOpenWikiLink?: (target: string) => void): ReactNode[] {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
   let i = 0;
@@ -101,7 +121,7 @@ function renderBlocks(markdown: string): ReactNode[] {
       continue;
     }
 
-    const heading = line.match(/^(#{1,3})\s+(.*)$/);
+    const heading = line.match(/^(#{1,6})\s+(.*)$/);
     if (heading) {
       const level = heading[1].length;
       const content = renderInline(heading[2]);
@@ -162,7 +182,7 @@ function renderBlocks(markdown: string): ReactNode[] {
         i += 1;
       }
       const items = list.items.map((item, itemIndex) => (
-        <li key={itemIndex}>{renderInline(item)}</li>
+        <li key={itemIndex}>{renderInline(item, onOpenWikiLink)}</li>
       ));
       blocks.push(
         list.type === "ol" ? <ol key={key++}>{items}</ol> : <ul key={key++}>{items}</ul>,
@@ -177,7 +197,7 @@ function renderBlocks(markdown: string): ReactNode[] {
         i += 1;
       }
       blocks.push(
-        <blockquote key={key++}>{renderInline(quoteLines.join(" "))}</blockquote>,
+        <blockquote key={key++}>{renderInline(quoteLines.join(" "), onOpenWikiLink)}</blockquote>,
       );
       continue;
     }
@@ -188,10 +208,10 @@ function renderBlocks(markdown: string): ReactNode[] {
       i += 1;
     }
     if (paragraph.length > 0) {
-      blocks.push(<p key={key++}>{renderInline(paragraph.join(" "))}</p>);
+      blocks.push(<p key={key++}>{renderInline(paragraph.join(" "), onOpenWikiLink)}</p>);
     } else {
       // Unknown line: keep it visible as plain text.
-      blocks.push(<p key={key++}>{renderInline(lines[i].trim())}</p>);
+      blocks.push(<p key={key++}>{renderInline(lines[i].trim(), onOpenWikiLink)}</p>);
       i += 1;
     }
   }
@@ -199,9 +219,15 @@ function renderBlocks(markdown: string): ReactNode[] {
   return blocks;
 }
 
-export function MarkdownPreview({ content }: { content: string }) {
+export function MarkdownPreview({
+  content,
+  onOpenWikiLink,
+}: {
+  content: string;
+  onOpenWikiLink?: (target: string) => void;
+}) {
   if (content.trim() === "") {
     return <p className="md-preview-empty">Nothing to preview yet.</p>;
   }
-  return <div className="md-preview">{renderBlocks(content)}</div>;
+  return <div className="md-preview">{renderBlocks(content, onOpenWikiLink)}</div>;
 }
