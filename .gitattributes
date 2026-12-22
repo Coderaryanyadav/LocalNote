@@ -12,7 +12,7 @@
 *.pdf binary
 
 # Fix GitHub Linguist language breakdown so TypeScript & Rust are primary
-design/** linguist-vendored
+docs/design-mockups/** linguist-vendored
 docs/** linguist-documentation
 public/** linguist-vendored
 *.html linguist-vendored

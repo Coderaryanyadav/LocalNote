@@ -4,7 +4,7 @@ Need help with LocalNote?
 
 - **Bug reports & feature requests:** Open an issue on [GitHub Issues](https://github.com/Coderaryanyadav/LocalNote/issues) using the matching template.
 - **Security issues:** See [SECURITY.md](SECURITY.md) — please use private vulnerability reporting.
-- **Troubleshooting:** Check [docs/VERIFICATION_REPORT.md](docs/VERIFICATION_REPORT.md) and [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
+- **Troubleshooting:** Check [docs/VERIFICATION_REPORT.md](../docs/VERIFICATION_REPORT.md) and [docs/THREAT_MODEL.md](../docs/THREAT_MODEL.md).
 
 ## Common Questions
 

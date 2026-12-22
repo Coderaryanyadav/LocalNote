@@ -9,7 +9,7 @@ LocalNote is designed around strict local-only data handling:
 - **Private note exclusion:** Notes marked `Private` are excluded from AI context retrieval and locked in the Context Inspector.
 - **Filesystem safety:** `resolve_safe_path` blocks path traversal and symlink escapes; `atomic_write` prevents partial-write corruption.
 
-See [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) for known boundaries and threat analysis.
+See [docs/THREAT_MODEL.md](../docs/THREAT_MODEL.md) for known boundaries and threat analysis.
 
 ## Reporting a Vulnerability
 

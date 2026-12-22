@@ -143,7 +143,7 @@ LocalNote/
 - All AI calls are restricted to **loopback hosts only** (`127.0.0.1`, `localhost`, `::1`).
 - Notes marked **Private** are excluded from AI context retrieval and locked in the Context Inspector.
 - Filesystem operations use canonical path validation (`resolve_safe_path`) and atomic writes (`atomic_write`).
-- See [SECURITY.md](SECURITY.md) and [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) for boundaries and vulnerability reporting.
+- See [.github/SECURITY.md](.github/SECURITY.md) and [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) for boundaries and vulnerability reporting.
 
 ---
 
@@ -159,4 +159,4 @@ LocalNote/
 
 ## Contributing & Support
 
-- [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SUPPORT.md](SUPPORT.md) · [CHANGELOG.md](CHANGELOG.md) · [Project Progress](docs/PROJECT_PROGRESS.md)
+- [CONTRIBUTING.md](.github/CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](.github/CODE_OF_CONDUCT.md) · [SUPPORT.md](.github/SUPPORT.md) · [CHANGELOG.md](docs/CHANGELOG.md) · [Project Progress](docs/PROJECT_PROGRESS.md)
