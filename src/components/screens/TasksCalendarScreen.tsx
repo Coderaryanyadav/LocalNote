@@ -206,6 +206,15 @@ export function TasksCalendarScreen({
   const [dragWidgetId, setDragWidgetId] = useState<CalendarWidgetId | null>(null);
   const [widgetDrop, setWidgetDrop] = useState<{ id: CalendarWidgetId; pos: "above" | "below" } | null>(null);
   const longPressTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (longPressTimerRef.current) {
+        window.clearTimeout(longPressTimerRef.current);
+        longPressTimerRef.current = null;
+      }
+    };
+  }, []);
   const longPressStartRef = useRef<{ x: number; y: number } | null>(null);
   const todayIso = toIsoDate(new Date());
   const [sidebarWidth, setSidebarWidth] = usePersistentState<number>("ln:cal-sidebar-w", 268);
@@ -508,7 +517,7 @@ export function TasksCalendarScreen({
       description: "",
       dueDate: dateIso,
       startTime: hour !== undefined ? `${String(startH).padStart(2, "0")}:00` : "09:00",
-      endTime: hour !== undefined ? `${String(Math.min(startH + 1, 23)).padStart(2, "0")}:00` : "10:00",
+      endTime: hour !== undefined ? (startH >= 23 ? "23:59" : `${String(startH + 1).padStart(2, "0")}:00`) : "10:00",
       allDay: hour === undefined,
       projectId: filterCase || "",
       docId: "",
@@ -529,7 +538,7 @@ export function TasksCalendarScreen({
       id: task.id,
       title: task.title,
       description: task.description ?? "",
-      dueDate: task.dueDate ?? selectedDate,
+      dueDate: task.dueDate ?? "",
       startTime: task.startTime ?? "09:00",
       endTime: task.endTime ?? "10:00",
       allDay: Boolean(task.allDay || !task.startTime),

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import {
   ArrowDown,
   ArrowLeft,
@@ -27,7 +27,11 @@ import { backend, isDesktopRuntime } from "../../lib/backend";
 import { formatError } from "../../lib/format";
 import { usePersistentState } from "../../lib/hooks";
 import { ResizableSplit } from "../ResizeHandle";
-import { DocumentViewer, type LoadedStudyDoc } from "../DocumentViewer";
+import type { LoadedStudyDoc } from "../DocumentViewer";
+
+const DocumentViewer = lazy(() =>
+  import("../DocumentViewer").then((m) => ({ default: m.DocumentViewer })),
+);
 
 interface StudyWorkspaceScreenProps {
   workspaceId: string;
@@ -80,6 +84,14 @@ function toYouTubeEmbed(input: string): string | null {
       if (url.pathname.startsWith("/embed/")) {
         const embedId = url.pathname.slice("/embed/".length).split("/")[0];
         return embedId ? `https://www.youtube.com/embed/${encodeURIComponent(embedId)}` : null;
+      }
+      if (url.pathname.startsWith("/shorts/")) {
+        const shortsId = url.pathname.slice("/shorts/".length).split("/")[0];
+        return shortsId ? `https://www.youtube.com/embed/${encodeURIComponent(shortsId)}` : null;
+      }
+      if (url.pathname.startsWith("/live/")) {
+        const liveId = url.pathname.slice("/live/".length).split("/")[0];
+        return liveId ? `https://www.youtube.com/embed/${encodeURIComponent(liveId)}` : null;
       }
     }
   } catch {
@@ -190,24 +202,24 @@ export function StudyWorkspaceScreen({
   useEffect(() => {
     if (!pomoRunning) return;
     const t = window.setInterval(() => {
-      setPomoRemainingSec((prev) => {
-        if (prev <= 1) {
-          setPomoRunning(false);
-          setStudyMinutesBySubject((m) => {
-            const next = { ...m, [subjectId]: (m[subjectId] ?? 0) + pomoDurationMin };
-            if (isDesktopRuntime()) {
-              backend.setSetting(`study_minutes:${workspaceId}`, JSON.stringify(next)).catch(() => {});
-            }
-            return next;
-          });
-          onToast?.(`Focus session complete! +${pomoDurationMin}m logged.`);
-          return pomoDurationMin * 60;
-        }
-        return prev - 1;
-      });
+      setPomoRemainingSec((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => window.clearInterval(t);
-  }, [pomoRunning, pomoDurationMin, subjectId, workspaceId, onToast]);
+  }, [pomoRunning]);
+
+  useEffect(() => {
+    if (!pomoRunning || pomoRemainingSec > 0) return;
+    setPomoRunning(false);
+    setPomoRemainingSec(pomoDurationMin * 60);
+    setStudyMinutesBySubject((m) => {
+      const next = { ...m, [subjectId]: (m[subjectId] ?? 0) + pomoDurationMin };
+      if (isDesktopRuntime()) {
+        backend.setSetting(`study_minutes:${workspaceId}`, JSON.stringify(next)).catch(() => {});
+      }
+      return next;
+    });
+    onToast?.(`Focus session complete! +${pomoDurationMin}m logged.`);
+  }, [pomoRunning, pomoRemainingSec, pomoDurationMin, subjectId, workspaceId, onToast]);
 
   useEffect(() => {
     if (!ytEmbed) return;
@@ -231,15 +243,21 @@ export function StudyWorkspaceScreen({
     backend
       .getSetting(`study_session:${workspaceId}:${subjectId}`)
       .then((raw) => {
-        if (cancelled || !raw) return;
-        const parsed = JSON.parse(raw) as { ytInput?: string; notesText?: string; scratchText?: string };
-        if (typeof parsed.notesText === "string") setNotesText(parsed.notesText);
-        if (typeof parsed.scratchText === "string") setScratchText(parsed.scratchText);
-        if (typeof parsed.ytInput === "string") {
-          setYtInput(parsed.ytInput);
-          const embed = toYouTubeEmbed(parsed.ytInput);
-          setYtEmbed(embed);
+        if (cancelled) return;
+        if (!raw) {
+          setScratchText("");
+          setYtInput("");
+          setYtEmbed(null);
+          setYtElapsedSec(0);
+          return;
         }
+        const parsed = JSON.parse(raw) as { ytInput?: string; notesText?: string; scratchText?: string };
+        setNotesText(typeof parsed.notesText === "string" ? parsed.notesText : "");
+        setScratchText(typeof parsed.scratchText === "string" ? parsed.scratchText : "");
+        const nextYt = typeof parsed.ytInput === "string" ? parsed.ytInput : "";
+        setYtInput(nextYt);
+        setYtEmbed(nextYt ? toYouTubeEmbed(nextYt) : null);
+        setYtElapsedSec(0);
       })
       .catch(() => {});
     return () => {
@@ -506,12 +524,12 @@ export function StudyWorkspaceScreen({
       const replaceMatch = reply.match(/<note_replace>([\s\S]*?)<\/note_replace>/i);
       const appendMatch = reply.match(/<note_append>([\s\S]*?)<\/note_append>/i);
       if (replaceMatch) {
-        setNotesText(replaceMatch[1].replace(/^\n+|\n+$/g, ""));
+        updateNotesText(replaceMatch[1].replace(/^\n+|\n+$/g, ""));
         const cleaned = reply.replace(replaceMatch[0], "").trim();
         displayReply = `${cleaned ? `${cleaned}\n\n` : ""}✅ Updated your Study Notes.`;
       } else if (appendMatch) {
         const addition = appendMatch[1].replace(/^\n+|\n+$/g, "");
-        setNotesText((prev) => `${prev}${prev.trim() ? "\n\n" : ""}${addition}`);
+        updateNotesText(`${notesText}${notesText.trim() ? "\n\n" : ""}${addition}`);
         const cleaned = reply.replace(appendMatch[0], "").trim();
         displayReply = `${cleaned ? `${cleaned}\n\n` : ""}✅ Added to your Study Notes.`;
       }
@@ -649,15 +667,17 @@ export function StudyWorkspaceScreen({
       ) : null}
 
       {loadedStudyDoc ? (
-        <DocumentViewer
-          doc={loadedStudyDoc}
-          onContextChange={(label, text) => setStudyDocContext({ label, text })}
-          onCopyToNotes={(text) => {
-            const next = notesText.trim() ? `${notesText}\n\n${text}` : text;
-            updateNotesText(next);
-            onToast?.("Copied to Study Notes.");
-          }}
-        />
+        <Suspense fallback={<div className="ln-empty" style={{ margin: 16 }}>Loading viewer…</div>}>
+          <DocumentViewer
+            doc={loadedStudyDoc}
+            onContextChange={(label, text) => setStudyDocContext({ label, text })}
+            onCopyToNotes={(text) => {
+              const next = notesText.trim() ? `${notesText}\n\n${text}` : text;
+              updateNotesText(next);
+              onToast?.("Copied to Study Notes.");
+            }}
+          />
+        </Suspense>
       ) : (
         <div
           style={{

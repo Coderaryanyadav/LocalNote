@@ -202,6 +202,11 @@ export const backend = {
     ),
   removeVault: (workspaceId: string) =>
     invokeReal<void>("remove_vault", { workspaceId }),
+  searchVault: (workspaceId: string, query: string) =>
+    invokeReal<{ id: string; title: string; snippet: string; score: number }[]>(
+      "search_vault",
+      { workspaceId, query },
+    ),
   openVaultFileNative: (id: string) =>
     invokeReal<void>("open_vault_file_native", { id }),
   pickFolder: () => invokeReal<string | null>("pick_folder"),

@@ -7,8 +7,9 @@ use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
 
 use crate::error::{AppError, AppResult};
 
-fn should_ignore_path(path: &Path) -> bool {
-    path.components().any(|comp| {
+fn should_ignore_path(vault_root: &Path, path: &Path) -> bool {
+    let rel = path.strip_prefix(vault_root).unwrap_or(path);
+    rel.components().any(|comp| {
         let s = comp.as_os_str().to_string_lossy();
         s.starts_with('.') || s.ends_with(".tmp")
     })
@@ -41,6 +42,7 @@ impl VaultWatcher {
             .watch(&vault_root, RecursiveMode::Recursive)
             .map_err(|e| AppError::Validation(format!("failed to watch vault root: {e}")))?;
 
+        let watch_root_check = vault_root.clone();
         thread::spawn(move || {
             let debounce = Duration::from_millis(300);
             let mut pending_since: Option<Instant> = None;
@@ -63,7 +65,7 @@ impl VaultWatcher {
                         let relevant = event
                             .paths
                             .iter()
-                            .any(|p| !should_ignore_path(p));
+                            .any(|p| !should_ignore_path(&watch_root_check, p));
                         if relevant && pending_since.is_none() {
                             pending_since = Some(Instant::now());
                         }

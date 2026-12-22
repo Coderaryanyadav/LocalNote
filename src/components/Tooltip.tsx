@@ -25,11 +25,11 @@ export function Tooltip({ label, shortcut, side = "bottom", children }: TooltipP
       if (!node) return;
       const rect = node.getBoundingClientRect();
       if (side === "right") {
-        setPosition({ x: rect.right + 10, y: rect.top + rect.height / 2 });
+        setPosition({ x: Math.min(window.innerWidth - 160, rect.right + 10), y: rect.top + rect.height / 2 });
       } else if (side === "top") {
-        setPosition({ x: Math.max(12, rect.left + rect.width / 2), y: rect.top - 6 });
+        setPosition({ x: Math.min(window.innerWidth - 12, Math.max(12, rect.left + rect.width / 2)), y: rect.top - 6 });
       } else {
-        setPosition({ x: Math.max(12, rect.left + rect.width / 2), y: rect.bottom + 6 });
+        setPosition({ x: Math.min(window.innerWidth - 12, Math.max(12, rect.left + rect.width / 2)), y: rect.bottom + 6 });
       }
     }, 350);
   }

@@ -98,17 +98,23 @@ export default function App() {
     if (!isDesktopRuntime()) return;
     let cancelled = false;
     backend
-      .getSetting("context_overrides")
+      .getSetting(`context_overrides:${workspaceId}`)
       .then((raw) => {
-        if (cancelled || !raw) return;
+        if (cancelled) return;
+        if (!raw) {
+          setContextOverrides({});
+          return;
+        }
         const parsed = JSON.parse(raw) as Record<string, boolean>;
-        if (parsed && typeof parsed === "object") setContextOverrides(parsed);
+        setContextOverrides(parsed && typeof parsed === "object" ? parsed : {});
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setContextOverrides({});
+      });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [workspaceId]);
 
   useEffect(() => {
     if (!isDesktopRuntime()) return;
@@ -116,11 +122,17 @@ export default function App() {
     backend
       .getSetting(`flashcards:${workspaceId}`)
       .then((raw) => {
-        if (cancelled || !raw) return;
+        if (cancelled) return;
+        if (!raw) {
+          setFlashcards([]);
+          return;
+        }
         const parsed = JSON.parse(raw) as FlashcardItem[];
-        if (Array.isArray(parsed)) setFlashcards(parsed);
+        setFlashcards(Array.isArray(parsed) ? parsed : []);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setFlashcards([]);
+      });
     return () => {
       cancelled = true;
     };
@@ -210,7 +222,28 @@ export default function App() {
     backend
       .getSetting(`ai_conversations:${workspaceId}`)
       .then((raw) => {
-        if (cancelled || !raw) return;
+        if (cancelled) return;
+        if (!raw) {
+          setConversations([
+            {
+              id: "conv-default",
+              title: "New conversation",
+              updatedLabel: "Just now",
+              messages: [
+                {
+                  id: "m-welcome",
+                  role: "assistant",
+                  content:
+                    "Ask a question about your active document. Messages stay on your device via local LM Studio (127.0.0.1:1234) or Ollama (127.0.0.1:11434).",
+                  isPreview: false,
+                  sources: [],
+                },
+              ],
+            },
+          ]);
+          setActiveConversationId("conv-default");
+          return;
+        }
         const parsed = JSON.parse(raw) as Conversation[];
         if (Array.isArray(parsed) && parsed.length > 0) {
           setConversations(parsed);
@@ -244,6 +277,7 @@ export default function App() {
   const [vaultSyncTick, setVaultSyncTick] = useState(0);
   const toastTimer = useRef<number | null>(null);
   const saveTimersRef = useRef<Map<string, number>>(new Map());
+  const pendingPatchesRef = useRef<Map<string, Partial<Doc>>>(new Map());
 
   const activeDoc = docs.find((doc) => doc.id === activeDocId);
   const workspace =
@@ -744,31 +778,35 @@ export default function App() {
         doc.id === id ? { ...doc, ...patch, updatedLabel: "Just now" } : doc,
       ),
     );
+    const merged: Partial<Doc> = { ...(pendingPatchesRef.current.get(id) ?? {}), ...patch };
+    pendingPatchesRef.current.set(id, merged);
     setSaveState("saving");
     const existingTimer = saveTimersRef.current.get(id);
     if (existingTimer) window.clearTimeout(existingTimer);
     const timer = window.setTimeout(() => {
       saveTimersRef.current.delete(id);
+      const flushed = pendingPatchesRef.current.get(id) ?? merged;
+      pendingPatchesRef.current.delete(id);
       if (!isDesktopRuntime()) {
         setSaveState("saved");
         return;
       }
       const jobs: Promise<unknown>[] = [];
-      if (patch.content !== undefined) {
-        jobs.push(backend.updateDocument(id, patch.content));
+      if (flushed.content !== undefined) {
+        jobs.push(backend.updateDocument(id, flushed.content));
       }
       if (
-        patch.title !== undefined ||
-        patch.isPrivate !== undefined ||
-        patch.starred !== undefined ||
-        patch.folderId !== undefined
+        flushed.title !== undefined ||
+        flushed.isPrivate !== undefined ||
+        flushed.starred !== undefined ||
+        flushed.folderId !== undefined
       ) {
         jobs.push(
           backend.updateDocumentMeta(id, {
-            title: patch.title,
-            isPrivate: patch.isPrivate,
-            starred: patch.starred,
-            folderId: patch.folderId,
+            title: flushed.title,
+            isPrivate: flushed.isPrivate,
+            starred: flushed.starred,
+            folderId: flushed.folderId,
           }),
         );
       }
@@ -776,7 +814,7 @@ export default function App() {
         .then(() => setSaveState("saved"))
         .catch((err) => {
           setSaveState("saved");
-          showToast(`Save failed: ${err instanceof Error ? err.message : String(err)}`);
+          showToast(`Save failed: ${formatError(err)}`);
         });
     }, 600);
     saveTimersRef.current.set(id, timer);
@@ -799,7 +837,13 @@ export default function App() {
       null;
     const targetFolderId = defaultFolder?.id ?? null;
     const safeSlug = title.replace(/[^a-zA-Z0-9 _-]+/g, "").trim() || id;
-    const contentPath = defaultFolder ? `${defaultFolder.name}/${safeSlug}.md` : `${safeSlug}.md`;
+    const basePath = defaultFolder ? `${defaultFolder.name}/${safeSlug}.md` : `${safeSlug}.md`;
+    const taken = new Set(docs.map((d) => (d.contentPath ?? "").toLowerCase()));
+    const contentPath = taken.has(basePath.toLowerCase())
+      ? defaultFolder
+        ? `${defaultFolder.name}/${safeSlug}-${id.slice(-6)}.md`
+        : `${safeSlug}-${id.slice(-6)}.md`
+      : basePath;
     const newDoc: Doc = {
       id,
       title,
@@ -1245,6 +1289,7 @@ export default function App() {
                     setFolderModalOpen(true);
                   }}
                   onOpenLocalFolder={openLocalFolder}
+                  onOpenVaultLauncher={() => setVaultLauncherOpen(true)}
                   onToggleStar={toggleStar}
                   onRenameDoc={renameDoc}
                   onDeleteDoc={deleteDocById}
@@ -1281,9 +1326,11 @@ export default function App() {
             {activeView === "home" ? (
               <HomeScreen
                 docs={docs}
+                folders={folders}
                 tasks={tasks}
                 flashcardDueCount={flashcardDueCount}
                 onToggleTask={toggleTask}
+                onAddTask={addTask}
                 onOpenDoc={openDoc}
                 onCreateDoc={createDoc}
                 onNavigate={navigate}
@@ -1344,6 +1391,7 @@ export default function App() {
                 </div>
                 {activeView === "settings" ? (
                   <SettingsScreen
+                    workspaceId={workspaceId}
                     theme={theme}
                     docs={docs}
                     onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")}
@@ -1366,6 +1414,8 @@ export default function App() {
                   />
                 ) : (
                   <ContextInspectorScreen
+                    workspaceId={workspaceId}
+                    overrides={contextOverrides}
                     initialSources={[
                       ...docs.map((d) => ({
                         id: d.id,
@@ -1603,13 +1653,19 @@ export default function App() {
             openLocalFolder();
           }}
           onCreateNewVault={async (name) => {
+            const safeName = name.replace(/[\\/]+/g, "-").replace(/\.\./g, "").trim();
+            if (!safeName) {
+              showToast("Enter a valid vault name.");
+              return;
+            }
             const parent = await backend.pickFolder().catch((err) => {
               showToast(`Could not pick folder: ${formatError(err)}`);
               return null;
             });
             if (!parent) return;
-            const fullPath = `${parent.replace(/\/+$/, "")}/${name}`;
-            const [ws, report] = await backend.openVaultFolder(fullPath, name);
+            const sep = parent.includes("\\") && !parent.includes("/") ? "\\" : "/";
+            const fullPath = `${parent.replace(/[\\/]+$/, "")}${sep}${safeName}`;
+            const [ws, report] = await backend.openVaultFolder(fullPath, safeName);
             setDesktopWorkspaces((prev) =>
               prev.some((w) => w.id === ws.id)
                 ? prev
@@ -1630,6 +1686,30 @@ export default function App() {
                 if (workspaceId === id) {
                   setOpenTabs([]);
                   setActiveDocId(null);
+                  setDocs([]);
+                  setFolders([]);
+                  setTasks([]);
+                  setEvents([]);
+                  setProjects([]);
+                  setFlashcards([]);
+                  setConversations([
+                    {
+                      id: "conv-default",
+                      title: "New conversation",
+                      updatedLabel: "Just now",
+                      messages: [
+                        {
+                          id: "m-welcome",
+                          role: "assistant",
+                          content:
+                            "Ask a question about your active document. Messages stay on your device via local LM Studio (127.0.0.1:1234) or Ollama (127.0.0.1:11434).",
+                          isPreview: false,
+                          sources: [],
+                        },
+                      ],
+                    },
+                  ]);
+                  setActiveConversationId("conv-default");
                   setWorkspaceId("");
                 }
                 showToast("Vault removed from list (files on disk untouched).");

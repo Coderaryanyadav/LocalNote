@@ -37,11 +37,18 @@ export function useDismiss(open: boolean, onClose: () => void): RefObject<HTMLDi
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") closeRef.current();
     }
+    function onFocusIn(event: FocusEvent) {
+      if (ref.current && !ref.current.contains(event.target as Node)) {
+        closeRef.current();
+      }
+    }
     document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("focusin", onFocusIn);
     return () => {
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("focusin", onFocusIn);
     };
   }, [open]);
 

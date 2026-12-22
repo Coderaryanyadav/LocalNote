@@ -6,7 +6,9 @@ import { formatDocTitle } from "../../lib/format";
 import { ResizableSplit } from "../ResizeHandle";
 
 interface ContextInspectorScreenProps {
+  workspaceId: string;
   initialSources: ContextSourceItem[];
+  overrides?: Record<string, boolean>;
   onOpenDoc: (id: string) => void;
   onOverridesChange?: (overrides: Record<string, boolean>) => void;
 }
@@ -27,11 +29,14 @@ function pluralTokens(n: number): string {
 }
 
 export function ContextInspectorScreen({
+  workspaceId,
   initialSources,
+  overrides: controlledOverrides,
   onOpenDoc,
   onOverridesChange,
 }: ContextInspectorScreenProps) {
-  const [overrides, setOverrides] = useState<Record<string, boolean>>({});
+  const [localOverrides, setLocalOverrides] = useState<Record<string, boolean>>({});
+  const overrides = controlledOverrides ?? localOverrides;
   const [copied, setCopied] = useState(false);
   const [tokenBudget, setTokenBudget] = useState<number>(() => readConfiguredBudget());
 
@@ -40,25 +45,31 @@ export function ContextInspectorScreen({
     let cancelled = false;
     Promise.all([
       backend.getSetting("ai_context_window").catch(() => null),
-      backend.getSetting("context_overrides").catch(() => null),
+      backend.getSetting(`context_overrides:${workspaceId}`).catch(() => null),
     ]).then(([ctx, rawOverrides]) => {
       if (cancelled) return;
       if (ctx && Number.isFinite(Number(ctx)) && Number(ctx) >= 512) {
         setTokenBudget(Number(ctx));
       }
-      if (rawOverrides) {
-        try {
-          const parsed = JSON.parse(rawOverrides) as Record<string, boolean>;
-          if (parsed && typeof parsed === "object") setOverrides(parsed);
-        } catch {
-          /* ignore */
+      if (!rawOverrides) {
+        setLocalOverrides({});
+        onOverridesChange?.({});
+        return;
+      }
+      try {
+        const parsed = JSON.parse(rawOverrides) as Record<string, boolean>;
+        if (parsed && typeof parsed === "object") {
+          setLocalOverrides(parsed);
+          onOverridesChange?.(parsed);
         }
+      } catch {
+        /* ignore */
       }
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sources = useMemo(
     () =>
@@ -84,16 +95,14 @@ export function ContextInspectorScreen({
   function toggle(id: string, current: boolean) {
     const target = initialSources.find((s) => s.id === id);
     if (target?.reason === "Private note") return;
-    setOverrides((prev) => {
-      const next = { ...prev, [id]: !current };
-      onOverridesChange?.(next);
-      if (isDesktopRuntime()) {
-        backend.setSetting("context_overrides", JSON.stringify(next)).catch(() => {
-          /* ignore */
-        });
-      }
-      return next;
-    });
+    const next = { ...overrides, [id]: !current };
+    setLocalOverrides(next);
+    onOverridesChange?.(next);
+    if (isDesktopRuntime()) {
+      backend.setSetting(`context_overrides:${workspaceId}`, JSON.stringify(next)).catch(() => {
+        /* ignore */
+      });
+    }
   }
 
   const payloadPreview = JSON.stringify(

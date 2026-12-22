@@ -142,6 +142,7 @@ export function AiPanel({
   }, [conversation?.id, conversation?.messages.length, lastMsgContent]);
 
   function send() {
+    if (aiGenerating) return;
     const text = input.trim();
     if (!text) return;
     onSendMessage(text);
@@ -151,7 +152,7 @@ export function AiPanel({
   function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
-      send();
+      if (!aiGenerating) send();
     }
   }
 

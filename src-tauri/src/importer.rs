@@ -54,7 +54,13 @@ fn visit_dir(
             report.skipped_duplicates.push(rel_str);
             continue;
         }
-        let content = fs::read_to_string(&path)?;
+        let content = match fs::read_to_string(&path) {
+            Ok(c) => c,
+            Err(_) => {
+                report.unsupported.push(rel_str);
+                continue;
+            }
+        };
         atomic_write(&dest, &content)?;
         report.imported.push(rel_str);
     }

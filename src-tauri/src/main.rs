@@ -33,7 +33,16 @@ fn main() {
 
             // Reconcile vault on startup & watch for real-time two-way changes from Finder / VS Code / Obsidian.
             let mut initial_watcher = None;
-            if let Some(active_ws) = db.list_workspaces().ok().and_then(|list| list.into_iter().next()) {
+            let last_ws_id = db.get_setting("last_workspace_id").ok().flatten();
+            let startup_ws = db.list_workspaces().ok().and_then(|list| {
+                if let Some(target_id) = last_ws_id.as_deref() {
+                    if let Some(found) = list.iter().find(|w| w.id == target_id) {
+                        return Some(found.clone());
+                    }
+                }
+                list.into_iter().next()
+            });
+            if let Some(active_ws) = startup_ws {
                 let ws_root = PathBuf::from(&active_ws.root_path);
                 if ws_root.exists() {
                     let _ = rebuild_vault_index(&db, &active_ws.id, &ws_root);
@@ -95,6 +104,7 @@ fn main() {
             commands::watch_vault,
             commands::sync_vault_from_disk,
             commands::remove_vault,
+            commands::search_vault,
             commands::open_vault_file_native,
             commands::pick_folder,
             commands::open_vault_folder,

@@ -379,6 +379,7 @@ export function DocumentViewer({
 
   // In-app PDF editing state (pdf-lib)
   const [pdfEditing, setPdfEditing] = useState(false);
+  const [pdfEditable, setPdfEditable] = useState(false);
   const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
   const [pdfPageCount, setPdfPageCount] = useState(1);
   const [pdfPageNum, setPdfPageNum] = useState(1);
@@ -401,6 +402,7 @@ export function DocumentViewer({
     setZoom(1);
     setView(null);
     setPdfEditing(false);
+    setPdfEditable(false);
     setPdfEditStatus(null);
     setDocxEditing(false);
     setDocxEditStatus(null);
@@ -416,9 +418,14 @@ export function DocumentViewer({
           blobUrl = URL.createObjectURL(new Blob([initialBytes], { type: "application/pdf" }));
           PDFDocument.load(initialBytes)
             .then((pdf) => {
-              if (!cancelled) setPdfPageCount(pdf.getPageCount());
+              if (!cancelled) {
+                setPdfPageCount(pdf.getPageCount());
+                setPdfEditable(true);
+              }
             })
-            .catch(() => {});
+            .catch(() => {
+              if (!cancelled) setPdfEditable(false);
+            });
           if (!cancelled) {
             setPdfBytes(initialBytes);
             setPdfPageNum(1);
@@ -653,12 +660,16 @@ export function DocumentViewer({
           <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
             <button
               type="button"
+              disabled={!pdfEditable}
               className={`ln-btn ln-btn--sm ${pdfEditing ? "ln-btn--primary" : "ln-btn--secondary"}`}
               style={{ height: 22, fontSize: 11, gap: 4 }}
               onClick={() => setPdfEditing((v) => !v)}
             >
               <Pencil size={11} /> {pdfEditing ? "Done editing" : "Edit PDF"}
             </button>
+            {!pdfEditable ? (
+              <span className="ln-badge">Read-only (encrypted PDF)</span>
+            ) : null}
             {pdfBytes ? (
               <button
                 type="button"

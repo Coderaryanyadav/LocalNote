@@ -38,6 +38,9 @@ impl ActionSafetyQueue {
     }
 
     pub fn propose(&mut self, mut action: PendingAiAction) {
+        if self.actions.iter().any(|a| a.id == action.id) {
+            return;
+        }
         action.status = ActionStatus::PendingApproval;
         let id = action.id.clone();
         self.actions.push(action);

@@ -38,6 +38,7 @@ interface ExplorerProps {
   onCreateDoc: () => void;
   onCreateFolder: () => void;
   onOpenLocalFolder?: () => void;
+  onOpenVaultLauncher?: () => void;
   onToggleStar?: (id: string) => void;
   onRenameDoc?: (id: string, title: string) => void;
   onDeleteDoc?: (id: string) => void;
@@ -82,6 +83,16 @@ function DocRow({
   const [renaming, setRenaming] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [draft, setDraft] = useState(formatDocTitle(doc.title));
+  const deleteTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (deleteTimerRef.current) {
+        window.clearTimeout(deleteTimerRef.current);
+        deleteTimerRef.current = null;
+      }
+    };
+  }, []);
 
   if (renaming) {
     return (
@@ -179,13 +190,27 @@ function DocRow({
                     }
                   : undefined
               }
-              onMouseLeave={() => setConfirmingDelete(false)}
+              onMouseLeave={() => {
+                if (deleteTimerRef.current) {
+                  window.clearTimeout(deleteTimerRef.current);
+                  deleteTimerRef.current = null;
+                }
+                setConfirmingDelete(false);
+              }}
               onClick={(e) => {
                 e.stopPropagation();
                 if (!confirmingDelete) {
                   setConfirmingDelete(true);
-                  window.setTimeout(() => setConfirmingDelete(false), 3500);
+                  if (deleteTimerRef.current) window.clearTimeout(deleteTimerRef.current);
+                  deleteTimerRef.current = window.setTimeout(() => {
+                    deleteTimerRef.current = null;
+                    setConfirmingDelete(false);
+                  }, 3500);
                   return;
+                }
+                if (deleteTimerRef.current) {
+                  window.clearTimeout(deleteTimerRef.current);
+                  deleteTimerRef.current = null;
                 }
                 setConfirmingDelete(false);
                 onDelete(doc.id);
@@ -213,6 +238,7 @@ export function Explorer({
   onCreateDoc,
   onCreateFolder,
   onOpenLocalFolder,
+  onOpenVaultLauncher,
   onToggleStar,
   onRenameDoc,
   onDeleteDoc,
@@ -260,7 +286,10 @@ export function Explorer({
     const q = query.trim().toLowerCase();
     if (!q) return [];
     return docs.filter(
-      (d) => d.title.toLowerCase().includes(q) || (d.kind === "note" ? "note" : "document").includes(q),
+      (d) =>
+        d.title.toLowerCase().includes(q) ||
+        d.content.toLowerCase().includes(q) ||
+        (d.kind === "note" ? "note" : "document").includes(q),
     );
   }, [docs, query]);
 
@@ -299,13 +328,15 @@ export function Explorer({
     );
   }
 
-  function countFolderDocs(folderId: string): number {
+  function countFolderDocs(folderId: string, visited = new Set<string>()): number {
+    if (visited.has(folderId)) return 0;
+    visited.add(folderId);
     const own = docs.filter((d) => d.folderId === folderId).length;
     return (
       own +
       folders
         .filter((f) => f.parentId === folderId)
-        .reduce((sum, child) => sum + countFolderDocs(child.id), 0)
+        .reduce((sum, child) => sum + countFolderDocs(child.id, visited), 0)
     );
   }
 
@@ -497,6 +528,19 @@ export function Explorer({
             <Section id="tree" title="Folders & documents" count={docs.length}>
               <div role="tree" aria-label="Folders and documents">
                 {rootFolders.map((folder) => renderFolder(folder, 0))}
+                {docs
+                  .filter((d) => !d.folderId || !folders.some((f) => f.id === d.folderId))
+                  .map((doc) => (
+                    <DocRow
+                      key={doc.id}
+                      doc={doc}
+                      active={doc.id === activeDocId}
+                      onOpen={onOpenDoc}
+                      onToggleStar={onToggleStar}
+                      onRename={onRenameDoc}
+                      onDelete={onDeleteDoc}
+                    />
+                  ))}
               </div>
             </Section>
 
@@ -561,22 +605,39 @@ export function Explorer({
                   </button>
                 );
               })}
-              {onOpenLocalFolder ? (
+              {onOpenLocalFolder || onOpenVaultLauncher ? (
                 <>
                   <div className="ln-menu-sep" />
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="ln-menu-item"
-                    data-testid="open-local-folder"
-                    onClick={() => {
-                      setWorkspaceOpen(false);
-                      onOpenLocalFolder();
-                    }}
-                  >
-                    <FolderOpen size={14} />
-                    <span>Open local folder…</span>
-                  </button>
+                  {onOpenLocalFolder ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="ln-menu-item"
+                      data-testid="open-local-folder"
+                      onClick={() => {
+                        setWorkspaceOpen(false);
+                        onOpenLocalFolder();
+                      }}
+                    >
+                      <FolderOpen size={14} />
+                      <span>Open local folder…</span>
+                    </button>
+                  ) : null}
+                  {onOpenVaultLauncher ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="ln-menu-item"
+                      data-testid="manage-vaults"
+                      onClick={() => {
+                        setWorkspaceOpen(false);
+                        onOpenVaultLauncher();
+                      }}
+                    >
+                      <FolderOpen size={14} />
+                      <span>Manage vaults…</span>
+                    </button>
+                  ) : null}
                 </>
               ) : null}
             </div>

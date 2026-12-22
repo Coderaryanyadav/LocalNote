@@ -562,6 +562,30 @@ pub fn remove_vault(
 }
 
 #[tauri::command]
+pub fn search_vault(
+    state: State<'_, AppState>,
+    workspace_id: String,
+    query: String,
+) -> Result<Vec<localnote_backend::SearchHit>, ErrorPayload> {
+    let docs = state.db.list_documents(&workspace_id).map_err(map_err)?;
+    let root = resolve_workspace_root(&state.db, &workspace_id)?;
+    let mut engine = localnote_backend::SearchAndGraph::new();
+    for d in docs {
+        let full = localnote_backend::fs_ops::resolve_safe_path(Path::new(&root), Path::new(&d.content_path));
+        let content = full
+            .ok()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .unwrap_or_default();
+        engine.index_document(localnote_backend::SearchDoc {
+            id: d.id,
+            title: d.title,
+            content,
+        });
+    }
+    Ok(engine.search(&query))
+}
+
+#[tauri::command]
 pub fn open_vault_file_native(
     state: State<'_, AppState>,
     id: String,
@@ -589,8 +613,8 @@ pub fn open_vault_file_native(
     }
     #[cfg(target_os = "windows")]
     {
-        std::process::Command::new("cmd")
-            .args(["/C", "start", "", &target.to_string_lossy()])
+        std::process::Command::new("explorer.exe")
+            .arg(&target)
             .spawn()
             .map_err(|e| ErrorPayload {
                 code: "IO_ERROR",
@@ -640,11 +664,45 @@ pub async fn pick_folder() -> Result<Option<String>, ErrorPayload> {
                 .to_string();
             return Ok(if path.is_empty() { None } else { Some(path) });
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(target_os = "windows")]
+        {
+            let output = std::process::Command::new("powershell")
+                .args([
+                    "-NoProfile",
+                    "-Command",
+                    "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.FolderBrowserDialog; if ($f.ShowDialog() -eq 'OK') { $f.SelectedPath }",
+                ])
+                .output()
+                .map_err(|e| ErrorPayload {
+                    code: "IO_ERROR",
+                    message: format!("failed to open folder picker: {e}"),
+                })?;
+            if !output.status.success() {
+                return Ok(None);
+            }
+            let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            return Ok(if path.is_empty() { None } else { Some(path) });
+        }
+        #[cfg(target_os = "linux")]
+        {
+            let output = std::process::Command::new("zenity")
+                .args(["--file-selection", "--directory", "--title=Select a folder to open as a LocalNote vault"])
+                .output()
+                .map_err(|e| ErrorPayload {
+                    code: "IO_ERROR",
+                    message: format!("failed to open folder picker (install zenity): {e}"),
+                })?;
+            if !output.status.success() {
+                return Ok(None);
+            }
+            let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            return Ok(if path.is_empty() { None } else { Some(path) });
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
         {
             Err(ErrorPayload {
                 code: "UNSUPPORTED",
-                message: "Native folder picker is currently configured for macOS.".into(),
+                message: "Native folder picker is not supported on this OS.".into(),
             })
         }
     })
@@ -701,33 +759,8 @@ pub fn import_markdown_folder(
     let vault_root = resolve_workspace_root(&state.db, &workspace_id)?;
     let report = fs_import_markdown_folder(Path::new(&source_dir), Path::new(&vault_root))
         .map_err(map_err)?;
-    for rel_path in &report.imported {
-        let title = Path::new(rel_path)
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("Imported note")
-            .to_string();
-        let id = format!(
-            "imp-{}-{}",
-            localnote_backend::content_checksum(rel_path),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
-        );
-        let meta = DocumentMeta {
-            id,
-            workspace_id: workspace_id.clone(),
-            folder_id: None,
-            project_id: None,
-            title,
-            kind: "document".into(),
-            content_path: rel_path.clone(),
-            is_private: false,
-            starred: false,
-        };
-        state.db.upsert_document(&meta).map_err(map_err)?;
-    }
+    localnote_backend::rebuild_vault_index(&state.db, &workspace_id, Path::new(&vault_root))
+        .map_err(map_err)?;
     Ok(report)
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   Bold,
   Check,
@@ -25,7 +25,11 @@ import {
 import type { Doc, Folder } from "../types/models";
 import { Tooltip } from "./Tooltip";
 import { MarkdownPreview } from "./MarkdownPreview";
-import { DocumentViewer, type LoadedStudyDoc } from "./DocumentViewer";
+import type { LoadedStudyDoc } from "./DocumentViewer";
+
+const DocumentViewer = lazy(() =>
+  import("./DocumentViewer").then((m) => ({ default: m.DocumentViewer })),
+);
 import { backend, isDesktopRuntime } from "../lib/backend";
 import { formatError } from "../lib/format";
 
@@ -304,7 +308,8 @@ export function Editor({
     .split(".")
     .pop()
     ?.toLowerCase() ?? "";
-  const isOfficeDoc = /^(pdf|pptx|docx|xlsx|xls|csv)$/.test(activeExt);
+  const isImageDoc = /^(png|jpg|jpeg|webp|svg)$/.test(activeExt);
+  const isOfficeDoc = /^(pdf|pptx|docx|xlsx|xls|csv)$/.test(activeExt) || isImageDoc;
   const [officeDoc, setOfficeDoc] = useState<LoadedStudyDoc | null>(null);
   const [officeError, setOfficeError] = useState<string | null>(null);
 
@@ -398,14 +403,16 @@ export function Editor({
     };
 
     const prefixLines = (makePrefix: (line: string, index: number) => string) => {
-      const lineStart = value.lastIndexOf("\n", start - 1) + 1;
+      const lineStart = start === 0 ? 0 : value.lastIndexOf("\n", start - 1) + 1;
       const after = end > start ? value.indexOf("\n", end - 1) : value.indexOf("\n", start);
       const lineEnd = after === -1 ? value.length : after;
       const lines = value.slice(lineStart, lineEnd).split("\n");
       const out = lines
         .map((line, index) => {
-          const clean = line.replace(/^(\s*)(#{1,6}\s+|[-*]\s+|\d+\.\s+|>\s+)/, "$1");
-          return makePrefix(clean, index) + clean;
+          const m = line.match(/^(\s*)(#{1,6}\s+|[-*]\s+|\d+\.\s+|>\s+)?(.*)$/);
+          const indent = m?.[1] ?? "";
+          const body = m?.[3] ?? line;
+          return indent + makePrefix(body, index) + body;
         })
         .join("\n");
       const next = value.slice(0, lineStart) + out + value.slice(lineEnd);
@@ -515,7 +522,9 @@ export function Editor({
           {officeError ? (
             <div className="ln-empty" style={{ margin: 24 }}>{officeError}</div>
           ) : officeDoc ? (
-            <DocumentViewer doc={officeDoc} />
+            <Suspense fallback={<div className="ln-empty" style={{ margin: 24 }}>Loading viewer…</div>}>
+              <DocumentViewer doc={officeDoc} />
+            </Suspense>
           ) : (
             <div className="ln-empty" style={{ margin: 24 }}>Loading {activeDoc.title}…</div>
           )}

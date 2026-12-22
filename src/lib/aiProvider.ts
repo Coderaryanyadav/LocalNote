@@ -66,7 +66,11 @@ async function localJson<T>(
       body: body !== undefined ? JSON.stringify(body) : null,
       timeoutSecs: Math.max(1, Math.ceil(timeoutMs / 1000)),
     });
-    return JSON.parse(raw) as T;
+    try {
+      return JSON.parse(raw) as T;
+    } catch {
+      throw new Error(`Invalid JSON response from local AI server: ${raw.slice(0, 200)}`);
+    }
   }
 
   const controller = new AbortController();

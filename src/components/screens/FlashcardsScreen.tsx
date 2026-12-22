@@ -76,6 +76,7 @@ export function FlashcardsScreen({
 }: FlashcardsScreenProps) {
   const [revealed, setRevealed] = useState(false);
   const [reviewAll, setReviewAll] = useState(false);
+  const [practiceIdx, setPracticeIdx] = useState(0);
   const [showAdd, setShowAdd] = useState(false);
   const [deck, setDeck] = useState("General");
   const [front, setFront] = useState("");
@@ -85,7 +86,7 @@ export function FlashcardsScreen({
     () => (reviewAll ? cards : cards.filter(isCardDue)),
     [cards, reviewAll],
   );
-  const card = queue[0];
+  const card = reviewAll ? queue[practiceIdx] : queue[0];
   const dueCount = useMemo(() => cards.filter(isCardDue).length, [cards]);
 
   function handleAdd(e: React.FormEvent) {
@@ -101,6 +102,9 @@ export function FlashcardsScreen({
     if (!card) return;
     onRateCard(card.id, rating);
     setRevealed(false);
+    if (reviewAll) {
+      setPracticeIdx((i) => i + 1);
+    }
   }
 
   return (

@@ -6,6 +6,7 @@ import { formatError } from "../../lib/format";
 import { ResizableSplit } from "../ResizeHandle";
 
 interface SettingsScreenProps {
+  workspaceId: string;
   theme: "light" | "dark";
   docs: Doc[];
   onToggleTheme: () => void;
@@ -15,6 +16,7 @@ interface SettingsScreenProps {
 }
 
 export function SettingsScreen({
+  workspaceId,
   theme,
   docs,
   onToggleTheme,
@@ -133,14 +135,14 @@ export function SettingsScreen({
                         return;
                       }
                       backend
-                        .rebuildVaultIndex("studio")
+                        .rebuildVaultIndex(workspaceId)
                         .then((r) =>
                           onToast(
                             `Vault index rebuilt: ${r.docs_indexed} notes, ${r.folders_indexed} folders.`,
                           ),
                         )
                         .catch((err) =>
-                          onToast(`Rebuild failed: ${err instanceof Error ? err.message : String(err)}`),
+                          onToast(`Rebuild failed: ${formatError(err)}`),
                         );
                     }}
                   >
@@ -177,7 +179,7 @@ export function SettingsScreen({
                             if (!selected) return;
                             setVaultPath(selected);
                             if (!vaultName.trim()) {
-                              const base = selected.split("/").filter(Boolean).pop() ?? "My Vault";
+                              const base = selected.split(/[/\\]/).filter(Boolean).pop() ?? "My Vault";
                               setVaultName(base);
                             }
                           })

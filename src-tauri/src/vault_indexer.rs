@@ -158,7 +158,7 @@ fn walk_vault(
         }
 
         let rel = path.strip_prefix(root).unwrap_or(&path);
-        let rel_str = rel.to_string_lossy().to_string();
+        let rel_str = rel.to_string_lossy().replace('\\', "/");
         let rel_lower = rel_str.to_ascii_lowercase();
         seen_docs.insert(rel_lower.clone());
 
@@ -167,9 +167,10 @@ fn walk_vault(
             .iter()
             .find(|d| d.content_path.to_ascii_lowercase() == rel_lower)
         {
-            if prev.folder_id.as_deref() != parent_folder_id {
+            if prev.folder_id.as_deref() != parent_folder_id || prev.content_path != rel_str {
                 let mut updated = prev.clone();
                 updated.folder_id = parent_folder_id.map(str::to_string);
+                updated.content_path = rel_str.clone();
                 db.upsert_document(&updated)?;
             }
             report.docs_indexed += 1;

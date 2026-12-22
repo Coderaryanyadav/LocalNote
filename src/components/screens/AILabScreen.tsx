@@ -275,8 +275,12 @@ export function AILabScreen({ models, selectedModelId, onSelectModel, onToast }:
                 <button
                   key={model.id}
                   type="button"
+                  disabled={isEmbedding}
                   className={`ln-list-row${active ? " is-selected" : ""}`}
-                  onClick={() => onSelectModel(model.id)}
+                  style={isEmbedding ? { opacity: 0.65, cursor: "not-allowed" } : undefined}
+                  onClick={() => {
+                    if (!isEmbedding) onSelectModel(model.id);
+                  }}
                 >
                   <div>
                     <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
