@@ -7,6 +7,7 @@ import { Rail, type AppView } from "./components/Rail";
 import { ResizeHandle } from "./components/ResizeHandle";
 import { StatusBar } from "./components/StatusBar";
 import { LAYOUT_PRESETS, TopBar, type LayoutPreset } from "./components/TopBar";
+import { VaultLauncher } from "./components/VaultLauncher";
 import { AILabScreen } from "./components/screens/AILabScreen";
 import { ContextInspectorScreen } from "./components/screens/ContextInspectorScreen";
 import { computeNextFsrs, FlashcardsScreen, isCardDue, type FsrsRating } from "./components/screens/FlashcardsScreen";
@@ -68,7 +69,9 @@ export default function App() {
   const [activeView, setActiveView] = useState<AppView>("home");
   const [searchOpen, setSearchOpen] = useState(false);
 
-  const [workspaceId, setWorkspaceId] = useState("studio");
+  const [workspaceId, setWorkspaceId] = useState<string>("");
+  const [vaultsChecked, setVaultsChecked] = useState<boolean>(() => !isDesktopRuntime());
+  const [vaultLauncherOpen, setVaultLauncherOpen] = useState<boolean>(false);
   const [desktopWorkspaces, setDesktopWorkspaces] = useState<
     { id: string; name: string; detail: string }[]
   >([]);
@@ -309,8 +312,10 @@ export default function App() {
   useEffect(() => {
     if (!isDesktopRuntime()) return;
     let unlisten: (() => void) | undefined;
-    listen<string>("vault-changed", () => {
-      setVaultSyncTick((n) => n + 1);
+    listen<string>("vault-changed", (event) => {
+      if (!event.payload || event.payload === workspaceId) {
+        setVaultSyncTick((n) => n + 1);
+      }
     })
       .then((fn) => {
         unlisten = fn;
@@ -321,13 +326,46 @@ export default function App() {
     return () => {
       unlisten?.();
     };
-  }, []);
+  }, [workspaceId]);
+
+  // Whenever the active vault changes, re-index new/deleted files and move the live watcher to it.
+  useEffect(() => {
+    if (!isDesktopRuntime() || !workspaceId) return;
+    backend.setSetting("last_workspace_id", workspaceId).catch(() => {});
+    backend
+      .syncVaultFromDisk(workspaceId)
+      .then(() => setVaultSyncTick((n) => n + 1))
+      .catch(() => {
+        /* ignore if workspace is missing on disk */
+      });
+  }, [workspaceId]);
 
   useEffect(() => {
     if (!isDesktopRuntime()) return;
     let cancelled = false;
     (async () => {
       try {
+        if (!workspaceId) {
+          const [dbWorkspaces, lastId] = await Promise.all([
+            backend.listWorkspaces(),
+            backend.getSetting("last_workspace_id").catch(() => null),
+          ]);
+          if (cancelled) return;
+          setDesktopWorkspaces(
+            dbWorkspaces.map((w) => ({
+              id: w.id,
+              name: w.name,
+              detail: w.root_path,
+            })),
+          );
+          const matched = lastId ? dbWorkspaces.find((w) => w.id === lastId) : undefined;
+          const initial = matched ?? dbWorkspaces[0];
+          if (initial) {
+            setWorkspaceId(initial.id);
+          }
+          setVaultsChecked(true);
+          return;
+        }
         const [health, info, integrity, dbWorkspaces, dbTasks, dbEvents, dbFolders, dbDocs, dbProjects] = await Promise.all([
           backend.healthCheck(),
           backend.dbInfo(),
@@ -554,7 +592,7 @@ export default function App() {
           .then(() => showToast("Note deleted."))
           .catch((err) => {
             if (removed) setDocs((prev) => [removed, ...prev]);
-            showToast(`Delete failed: ${err instanceof Error ? err.message : String(err)}`);
+            showToast(`Delete failed: ${formatError(err)}`);
           });
       }
     },
@@ -772,12 +810,20 @@ export default function App() {
     const id = `doc-${Date.now()}`;
     const prevActive = activeDocId;
     const title = customTitle?.trim() || "Untitled document";
+    const defaultFolder =
+      folders.find((f) => f.id === "inbox") ??
+      folders.find((f) => f.name.toLowerCase() === "inbox") ??
+      null;
+    const targetFolderId = defaultFolder?.id ?? null;
+    const safeSlug = title.replace(/[^a-zA-Z0-9 _-]+/g, "").trim() || id;
+    const contentPath = defaultFolder ? `${defaultFolder.name}/${safeSlug}.md` : `${safeSlug}.md`;
     const newDoc: Doc = {
       id,
       title,
       kind: "document",
-      folderId: "inbox",
+      folderId: targetFolderId ?? "",
       content: "",
+      contentPath,
       updatedLabel: "Just now",
     };
     setDocs((prev) => [newDoc, ...prev]);
@@ -790,11 +836,11 @@ export default function App() {
           {
             id,
             workspace_id: workspaceId,
-            folder_id: "inbox",
+            folder_id: targetFolderId,
             project_id: null,
             title: newDoc.title,
             kind: "document",
-            content_path: `inbox/${id}.md`,
+            content_path: contentPath,
             is_private: false,
             starred: false,
           },
@@ -1605,6 +1651,59 @@ export default function App() {
             </div>
           </form>
         </div>
+      ) : null}
+
+      {isDesktopRuntime() && vaultsChecked && (!workspaceId || vaultLauncherOpen) ? (
+        <VaultLauncher
+          vaults={desktopWorkspaces}
+          canClose={Boolean(workspaceId)}
+          onClose={() => setVaultLauncherOpen(false)}
+          onSelectVault={(id) => {
+            setOpenTabs([]);
+            setActiveDocId(null);
+            setWorkspaceId(id);
+            setVaultLauncherOpen(false);
+            setVaultSyncTick((n) => n + 1);
+          }}
+          onOpenFolderVault={() => {
+            setVaultLauncherOpen(false);
+            openLocalFolder();
+          }}
+          onCreateNewVault={async (name) => {
+            const parent = await backend.pickFolder().catch((err) => {
+              showToast(`Could not pick folder: ${formatError(err)}`);
+              return null;
+            });
+            if (!parent) return;
+            const fullPath = `${parent.replace(/\/+$/, "")}/${name}`;
+            const [ws, report] = await backend.openVaultFolder(fullPath, name);
+            setDesktopWorkspaces((prev) =>
+              prev.some((w) => w.id === ws.id)
+                ? prev
+                : [{ id: ws.id, name: ws.name, detail: ws.root_path }, ...prev],
+            );
+            setOpenTabs([]);
+            setActiveDocId(null);
+            setWorkspaceId(ws.id);
+            setVaultLauncherOpen(false);
+            setVaultSyncTick((n) => n + 1);
+            showToast(`Created vault “${ws.name}” (${report.docs_indexed} notes).`);
+          }}
+          onRemoveVault={(id) => {
+            backend
+              .removeVault(id)
+              .then(() => {
+                setDesktopWorkspaces((prev) => prev.filter((w) => w.id !== id));
+                if (workspaceId === id) {
+                  setOpenTabs([]);
+                  setActiveDocId(null);
+                  setWorkspaceId("");
+                }
+                showToast("Vault removed from list (files on disk untouched).");
+              })
+              .catch((err) => showToast(`Remove failed: ${formatError(err)}`));
+          }}
+        />
       ) : null}
 
       {toast ? (

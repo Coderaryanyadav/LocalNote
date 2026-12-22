@@ -27,6 +27,7 @@ import { backend, isDesktopRuntime } from "../../lib/backend";
 import { formatError } from "../../lib/format";
 import { usePersistentState } from "../../lib/hooks";
 import { ResizableSplit } from "../ResizeHandle";
+import { DocumentViewer, type LoadedStudyDoc } from "../DocumentViewer";
 
 interface StudyWorkspaceScreenProps {
   workspaceId: string;
@@ -154,6 +155,8 @@ export function StudyWorkspaceScreen({
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [pdfName, setPdfName] = useState<string | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const [loadedStudyDoc, setLoadedStudyDoc] = useState<LoadedStudyDoc | null>(null);
+  const [studyDocContext, setStudyDocContext] = useState<{ label: string; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [notesText, setNotesText] = useState<string>(() => {
@@ -331,9 +334,12 @@ export function StudyWorkspaceScreen({
       onToast?.("Select a line in your notes first to turn it into a flashcard.");
       return;
     }
-    const front = window.prompt("Flashcard question (front):", `Explain: ${selected.slice(0, 80)}`);
-    if (!front?.trim()) return;
-    onCreateFlashcard(activeSubjectLabel, front.trim(), selected, doc?.id);
+    const colonIdx = selected.indexOf(":");
+    const front =
+      colonIdx > 3 && colonIdx < 60
+        ? selected.slice(0, colonIdx).trim()
+        : `Explain: ${selected.slice(0, 80)}${selected.length > 80 ? "…" : ""}`;
+    onCreateFlashcard(activeSubjectLabel, front, selected, doc?.id);
   }
 
   const [chatInput, setChatInput] = useState("");
@@ -406,18 +412,26 @@ export function StudyWorkspaceScreen({
     };
   }, [pdfUrl]);
 
-  function handlePdfSelected(e: ChangeEvent<HTMLInputElement>) {
+  async function handleFileSelected(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
-    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
-      setPdfError("Only PDF files (.pdf) are supported in the textbook viewer.");
+    const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+    const allowed = new Set(["pdf", "pptx", "docx", "xlsx", "xls", "csv", "txt", "md", "doc", "ppt"]);
+    if (!allowed.has(ext)) {
+      setPdfError(`Unsupported file ".${ext || "unknown"}". Choose .pdf, .pptx, .docx, .xlsx, .csv, .txt, or .md.`);
       return;
     }
-    if (pdfUrl) URL.revokeObjectURL(pdfUrl);
-    setPdfError(null);
-    setPdfName(file.name);
-    setPdfUrl(URL.createObjectURL(file));
-    e.target.value = "";
+    try {
+      const buf = await file.arrayBuffer();
+      if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+      setPdfUrl(null);
+      setPdfError(null);
+      setPdfName(file.name);
+      setLoadedStudyDoc({ name: file.name, bytes: new Uint8Array(buf) });
+    } catch (err) {
+      setPdfError(`Could not read "${file.name}": ${formatError(err)}`);
+    }
   }
 
   function handleLoadYouTube(e: FormEvent) {
@@ -459,6 +473,9 @@ export function StudyWorkspaceScreen({
     const noteContext = notesText.trim()
       ? `\n\nStudy notes:\n${notesText.slice(0, 2000)}`
       : "";
+    const viewerContext = studyDocContext
+      ? `\n\nOpen study document (${studyDocContext.label}):\n${studyDocContext.text.slice(0, 2500)}`
+      : "";
 
     try {
       const detected = await detectActiveLocalProvider(preferred);
@@ -478,7 +495,7 @@ export function StudyWorkspaceScreen({
               `You are LocalNote's offline local study assistant. You can also directly edit the user's Study Notes when asked:\n` +
               `- To add text to Study Notes: <note_append>...</note_append>\n` +
               `- To rewrite/replace Study Notes: <note_replace>...</note_replace>\n` +
-              `Use only this authorized context:\n\n${docContext}${noteContext}`,
+              `Use only this authorized context:\n\n${docContext}${viewerContext}${noteContext}`,
           },
           ...historyTurns,
           { role: "user", content: text },
@@ -514,28 +531,29 @@ export function StudyWorkspaceScreen({
     }
   }
 
-  const vaultPdfs = docs.filter((d) => {
+  const vaultStudyDocs = docs.filter((d) => {
     const p = (d.contentPath ?? d.title).toLowerCase();
-    return p.endsWith(".pdf");
+    return /\.(pdf|pptx|docx|xlsx|xls|csv|txt|md)$/.test(p);
   });
 
-  async function handleSelectVaultPdf(docId: string) {
+  async function handleSelectVaultDoc(docId: string) {
     if (!docId) return;
-    const found = vaultPdfs.find((d) => d.id === docId);
+    const found = vaultStudyDocs.find((d) => d.id === docId);
     if (!found) return;
     if (!isDesktopRuntime()) {
-      setPdfError("Reading vault PDFs requires the desktop app.");
+      setPdfError("Reading vault files requires the desktop app.");
       return;
     }
     try {
-      const [, bytes] = await backend.readVaultFileBytes(docId);
-      const blob = new Blob([new Uint8Array(bytes)], { type: "application/pdf" });
+      const [meta, bytes] = await backend.readVaultFileBytes(docId);
       if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+      setPdfUrl(null);
       setPdfError(null);
-      setPdfName(found.title);
-      setPdfUrl(URL.createObjectURL(blob));
+      const displayName = meta.content_path.split(/[/\\]/).pop() || found.title;
+      setPdfName(displayName);
+      setLoadedStudyDoc({ name: displayName, bytes: new Uint8Array(bytes) });
     } catch (err) {
-      setPdfError(`Could not open PDF: ${formatError(err)}`);
+      setPdfError(`Could not open file: ${formatError(err)}`);
     }
   }
 
@@ -555,19 +573,19 @@ export function StudyWorkspaceScreen({
           gap: 6,
         }}
       >
-        {vaultPdfs.length > 0 ? (
+        {vaultStudyDocs.length > 0 ? (
           <select
             className="ln-select"
-            aria-label="Choose PDF from vault"
+            aria-label="Choose document from vault"
             style={{ height: 24, fontSize: 11, flex: 1, minWidth: 0 }}
             defaultValue=""
             onChange={(e) => {
-              void handleSelectVaultPdf(e.target.value);
+              void handleSelectVaultDoc(e.target.value);
               e.target.value = "";
             }}
           >
-            <option value="">{pdfName ? pdfName : "Pick PDF from vault…"}</option>
-            {vaultPdfs.map((p) => (
+            <option value="">{pdfName ? pdfName : "Pick file from vault…"}</option>
+            {vaultStudyDocs.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.title}
               </option>
@@ -575,16 +593,16 @@ export function StudyWorkspaceScreen({
           </select>
         ) : (
           <span style={{ fontSize: 11, color: "var(--ln-color-text-secondary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>
-            {pdfName ?? "No PDF loaded"}
+            {pdfName ?? "No document loaded"}
           </span>
         )}
         <div style={{ display: "flex", alignItems: "center", gap: 4, flex: "none" }}>
           <input
             ref={fileInputRef}
             type="file"
-            accept="application/pdf"
+            accept=".pdf,.pptx,.docx,.xlsx,.xls,.csv,.txt,.md,.doc,.ppt"
             style={{ display: "none" }}
-            onChange={handlePdfSelected}
+            onChange={handleFileSelected}
           />
           <button
             type="button"
@@ -592,17 +610,19 @@ export function StudyWorkspaceScreen({
             style={{ height: 24, fontSize: 11, padding: "0 8px" }}
             onClick={() => fileInputRef.current?.click()}
           >
-            <FileUp size={11} /> Open PDF
+            <FileUp size={11} /> Open file
           </button>
-          {pdfUrl ? (
+          {loadedStudyDoc || pdfUrl ? (
             <button
               type="button"
               className="ln-btn ln-btn--ghost ln-btn--sm"
               style={{ height: 24, padding: "0 6px" }}
               onClick={() => {
-                URL.revokeObjectURL(pdfUrl);
+                if (pdfUrl) URL.revokeObjectURL(pdfUrl);
                 setPdfUrl(null);
                 setPdfName(null);
+                setLoadedStudyDoc(null);
+                setStudyDocContext(null);
               }}
             >
               <Trash2 size={11} />
@@ -617,11 +637,15 @@ export function StudyWorkspaceScreen({
         </div>
       ) : null}
 
-      {pdfUrl ? (
-        <iframe
-          title={pdfName ?? "Local PDF viewer"}
-          src={pdfUrl}
-          style={{ width: "100%", flex: 1, border: 0, minHeight: 220 }}
+      {loadedStudyDoc ? (
+        <DocumentViewer
+          doc={loadedStudyDoc}
+          onContextChange={(label, text) => setStudyDocContext({ label, text })}
+          onCopyToNotes={(text) => {
+            const next = notesText.trim() ? `${notesText}\n\n${text}` : text;
+            updateNotesText(next);
+            onToast?.("Copied to Study Notes.");
+          }}
         />
       ) : (
         <div

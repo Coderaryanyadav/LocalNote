@@ -1,7 +1,8 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use serde::Serialize;
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 
 use localnote_backend::{
     backup_sqlite, create_event as db_create_event, create_task as db_create_task,
@@ -10,11 +11,38 @@ use localnote_backend::{
     list_tasks as db_list_tasks, restore_revision as db_restore_revision,
     toggle_task as db_toggle_task, update_task as db_update_task, CalendarEventRecord, Database,
     DocumentMeta, DocumentRevision, ErrorPayload, Folder, ImportReport, Project, SyncStatus,
-    TaskRecord, VaultScanReport, Workspace, WorkspaceService,
+    TaskRecord, VaultScanReport, VaultWatcher, Workspace, WorkspaceService,
 };
 
 pub struct AppState {
     pub db: Database,
+    pub watcher: Mutex<Option<VaultWatcher>>,
+}
+
+pub fn replace_vault_watcher(
+    app_handle: &AppHandle,
+    state: &AppState,
+    workspace_id: &str,
+    vault_root: PathBuf,
+) -> Result<(), ErrorPayload> {
+    if !vault_root.exists() {
+        return Ok(());
+    }
+    let handle = app_handle.clone();
+    let db_for_watch = state.db.clone();
+    let ws_id = workspace_id.to_string();
+    let root_for_watch = vault_root.clone();
+    let watcher = VaultWatcher::start(vault_root, move || {
+        let _ = localnote_backend::rebuild_vault_index(&db_for_watch, &ws_id, &root_for_watch);
+        let _ = handle.emit("vault-changed", &ws_id);
+    })
+    .map_err(map_err)?;
+    let mut slot = state.watcher.lock().map_err(|_| ErrorPayload {
+        code: "INTERNAL_ERROR",
+        message: "watcher lock poisoned".into(),
+    })?;
+    *slot = Some(watcher);
+    Ok(())
 }
 
 #[derive(Debug, Serialize)]
@@ -490,12 +518,47 @@ pub fn list_documents(
 
 #[tauri::command]
 pub fn rebuild_vault_index(
+    app: AppHandle,
     state: State<'_, AppState>,
     workspace_id: String,
 ) -> Result<VaultScanReport, ErrorPayload> {
     let vault_root = resolve_workspace_root(&state.db, &workspace_id)?;
-    localnote_backend::rebuild_vault_index(&state.db, &workspace_id, Path::new(&vault_root))
-        .map_err(map_err)
+    let root_path = Path::new(&vault_root);
+    let report = localnote_backend::rebuild_vault_index(&state.db, &workspace_id, root_path)
+        .map_err(map_err)?;
+    let _ = replace_vault_watcher(&app, &state, &workspace_id, root_path.to_path_buf());
+    Ok(report)
+}
+
+#[tauri::command]
+pub fn watch_vault(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    workspace_id: String,
+) -> Result<VaultScanReport, ErrorPayload> {
+    let vault_root = resolve_workspace_root(&state.db, &workspace_id)?;
+    let root_path = Path::new(&vault_root);
+    let report = localnote_backend::rebuild_vault_index(&state.db, &workspace_id, root_path)
+        .map_err(map_err)?;
+    replace_vault_watcher(&app, &state, &workspace_id, root_path.to_path_buf())?;
+    Ok(report)
+}
+
+#[tauri::command]
+pub fn sync_vault_from_disk(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    workspace_id: String,
+) -> Result<VaultScanReport, ErrorPayload> {
+    watch_vault(app, state, workspace_id)
+}
+
+#[tauri::command]
+pub fn remove_vault(
+    state: State<'_, AppState>,
+    workspace_id: String,
+) -> Result<(), ErrorPayload> {
+    state.db.delete_workspace(&workspace_id).map_err(map_err)
 }
 
 /// Opens an existing directory (or creates a new one) as an Obsidian-style vault,
@@ -544,6 +607,7 @@ pub async fn pick_folder() -> Result<Option<String>, ErrorPayload> {
 
 #[tauri::command]
 pub fn open_vault_folder(
+    app: AppHandle,
     state: State<'_, AppState>,
     path: String,
     name: String,
@@ -574,6 +638,7 @@ pub fn open_vault_folder(
         svc.create(&id, trimmed_name, root).map_err(map_err)?
     };
     let report = localnote_backend::rebuild_vault_index(&state.db, &ws.id, root).map_err(map_err)?;
+    let _ = replace_vault_watcher(&app, &state, &ws.id, root.to_path_buf());
     Ok((ws, report))
 }
 

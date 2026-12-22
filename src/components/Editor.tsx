@@ -632,9 +632,12 @@ export function Editor({
                       selected = lines[lines.length - 1] ?? "";
                     }
                     if (!selected) return;
-                    const front = window.prompt("Flashcard question (front):", `Explain: ${selected.slice(0, 80)}`);
-                    if (!front?.trim()) return;
-                    onCreateFlashcard(folderName, front.trim(), selected, activeDoc.id);
+                    const colonIdx = selected.indexOf(":");
+                    const front =
+                      colonIdx > 3 && colonIdx < 60
+                        ? selected.slice(0, colonIdx).trim()
+                        : `Explain: ${selected.slice(0, 80)}${selected.length > 80 ? "…" : ""}`;
+                    onCreateFlashcard(folderName, front, selected, activeDoc.id);
                   }}
                 >
                   <Layers size={13} />

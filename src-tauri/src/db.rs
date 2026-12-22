@@ -378,6 +378,18 @@ impl Database {
         Ok(())
     }
 
+    pub fn delete_folder(&self, id: &str) -> AppResult<()> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        conn.execute("DELETE FROM folders WHERE id = ?1", params![id])?;
+        Ok(())
+    }
+
+    pub fn delete_workspace(&self, id: &str) -> AppResult<()> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        conn.execute("DELETE FROM workspaces WHERE id = ?1", params![id])?;
+        Ok(())
+    }
+
     pub fn set_setting(&self, key: &str, value: &str) -> AppResult<()> {
         if key.trim().is_empty() {
             return Err(AppError::Validation("setting key is required".into()));

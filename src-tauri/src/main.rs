@@ -25,19 +25,6 @@ fn main() {
             let db_path = data_dir.join("localnote.sqlite");
             let db = Database::open_file(&db_path)
                 .map_err(|err| format!("failed to initialize SQLite at {}: {err}", db_path.display()))?;
-            let existing_workspaces = db
-                .list_workspaces()
-                .map_err(|err| format!("failed to query workspaces at startup: {err}"))?;
-            if existing_workspaces.is_empty() {
-                let default_root = data_dir.join("workspaces").join("studio");
-                fs::create_dir_all(default_root.join("inbox"))
-                    .map_err(|err| format!("failed to create default workspace dir: {err}"))?;
-                let svc = localnote_backend::WorkspaceService { db: &db };
-                svc.create("studio", "LocalNote Studio", &default_root)
-                    .map_err(|err| format!("failed to create default workspace: {err}"))?;
-                svc.create_folder("inbox", "studio", None, "Inbox")
-                    .map_err(|err| format!("failed to create default inbox folder: {err}"))?;
-            }
             let version = db.schema_version().unwrap_or(0);
             println!(
                 "[localnote] SQLite initialized at {} (schema v{version})",
@@ -45,7 +32,8 @@ fn main() {
             );
 
             // Reconcile vault on startup & watch for real-time two-way changes from Finder / VS Code / Obsidian.
-            if let Some(active_ws) = db.list_workspaces().ok().and_then(|mut list| list.pop()) {
+            let mut initial_watcher = None;
+            if let Some(active_ws) = db.list_workspaces().ok().and_then(|list| list.into_iter().next()) {
                 let ws_root = PathBuf::from(&active_ws.root_path);
                 if ws_root.exists() {
                     let _ = rebuild_vault_index(&db, &active_ws.id, &ws_root);
@@ -57,13 +45,16 @@ fn main() {
                         let _ = rebuild_vault_index(&db_for_watch, &ws_id, &ws_root_for_watch);
                         let _ = app_handle.emit("vault-changed", &ws_id);
                     }) {
-                        app.manage(watcher);
+                        initial_watcher = Some(watcher);
                         println!("[localnote] Watching vault for real-time changes: {}", ws_root_for_watch_log(&active_ws.root_path));
                     }
                 }
             }
 
-            app.manage(AppState { db });
+            app.manage(AppState {
+                db,
+                watcher: std::sync::Mutex::new(initial_watcher),
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -101,6 +92,9 @@ fn main() {
             commands::restore_revision,
             commands::backup_database,
             commands::rebuild_vault_index,
+            commands::watch_vault,
+            commands::sync_vault_from_disk,
+            commands::remove_vault,
             commands::pick_folder,
             commands::open_vault_folder,
             commands::import_markdown_folder,

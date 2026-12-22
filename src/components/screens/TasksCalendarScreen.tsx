@@ -1130,9 +1130,7 @@ export function TasksCalendarScreen({
                     style={{ height: 24, fontSize: 11, padding: "0 6px" }}
                     title="Reset layout to default"
                     onClick={() => {
-                      if (window.confirm("Reset calendar sidebar layout and icons to default?")) {
-                        resetLayout();
-                      }
+                      resetLayout();
                     }}
                   >
                     <RotateCcw size={12} />

@@ -80,6 +80,7 @@ function DocRow({
   showTime?: boolean;
 }) {
   const [renaming, setRenaming] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [draft, setDraft] = useState(formatDocTitle(doc.title));
 
   if (renaming) {
@@ -162,17 +163,35 @@ function DocRow({
           {onDelete ? (
             <button
               type="button"
-              className="tree-action-btn is-danger"
-              title="Delete"
-              aria-label="Delete note"
+              className={`tree-action-btn is-danger${confirmingDelete ? " is-confirming" : ""}`}
+              title={confirmingDelete ? "Click again to permanently delete" : "Delete"}
+              aria-label={confirmingDelete ? "Confirm delete note" : "Delete note"}
+              style={
+                confirmingDelete
+                  ? {
+                      width: "auto",
+                      padding: "0 6px",
+                      fontSize: 10,
+                      fontWeight: 600,
+                      background: "#dc2626",
+                      color: "#fff",
+                      borderRadius: 4,
+                    }
+                  : undefined
+              }
+              onMouseLeave={() => setConfirmingDelete(false)}
               onClick={(e) => {
                 e.stopPropagation();
-                if (window.confirm(`Delete “${formatDocTitle(doc.title)}”?`)) {
-                  onDelete(doc.id);
+                if (!confirmingDelete) {
+                  setConfirmingDelete(true);
+                  window.setTimeout(() => setConfirmingDelete(false), 3500);
+                  return;
                 }
+                setConfirmingDelete(false);
+                onDelete(doc.id);
               }}
             >
-              <Trash2 size={11} />
+              {confirmingDelete ? "Delete?" : <Trash2 size={11} />}
             </button>
           ) : null}
         </div>

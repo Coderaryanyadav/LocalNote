@@ -190,6 +190,18 @@ export const backend = {
       "rebuild_vault_index",
       { workspaceId },
     ),
+  watchVault: (workspaceId: string) =>
+    invokeReal<{ folders_indexed: number; docs_indexed: number; skipped_hidden: number }>(
+      "watch_vault",
+      { workspaceId },
+    ),
+  syncVaultFromDisk: (workspaceId: string) =>
+    invokeReal<{ folders_indexed: number; docs_indexed: number; skipped_hidden: number }>(
+      "sync_vault_from_disk",
+      { workspaceId },
+    ),
+  removeVault: (workspaceId: string) =>
+    invokeReal<void>("remove_vault", { workspaceId }),
   pickFolder: () => invokeReal<string | null>("pick_folder"),
   openVaultFolder: (path: string, name: string) =>
     invokeReal<

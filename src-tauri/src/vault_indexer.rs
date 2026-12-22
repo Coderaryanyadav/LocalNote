@@ -53,6 +53,13 @@ pub fn rebuild_vault_index(
         }
     }
 
+    // Reconcile deleted folders so removed folders disappear from Explorer too.
+    for folder in existing_folders.iter().rev() {
+        if !seen_folders.contains(&folder.id) && folder.id != "inbox" {
+            let _ = db.delete_folder(&folder.id);
+        }
+    }
+
     Ok(report)
 }
 
