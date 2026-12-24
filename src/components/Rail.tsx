@@ -4,6 +4,7 @@ import {
   Files,
   Home,
   Layers,
+  LayoutGrid,
   Search,
   Settings,
   Target,
@@ -70,6 +71,14 @@ export const PRIMARY_NAV: NavItem[] = [
     shortcut: "⌘5",
     icon: Target,
     matches: ["goals", "monitor", "lab"],
+  },
+  {
+    id: "whiteboard",
+    label: "Knowledge Canvas",
+    shortLabel: "Canvas",
+    shortcut: "⌘6",
+    icon: LayoutGrid,
+    matches: ["whiteboard"],
   },
 ];
 

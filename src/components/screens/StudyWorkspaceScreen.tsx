@@ -9,7 +9,6 @@ import {
   FileText,
   FileUp,
   GripVertical,
-  Layers,
   Pause,
   PenTool,
   Play,
@@ -55,12 +54,12 @@ interface StudyColumnsState {
 }
 
 const DEFAULT_COLUMNS: StudyColumnsState = {
-  left: ["pdf", "notes"],
-  right: ["video", "ai"],
+  left: ["pdf"],
+  right: ["notes"],
 };
 
 const PANE_META: Record<StudyPaneId, { label: string }> = {
-  pdf: { label: "PDF" },
+  pdf: { label: "Document" },
   video: { label: "Video" },
   notes: { label: "Notes" },
   ai: { label: "AI Agent" },
@@ -338,27 +337,8 @@ export function StudyWorkspaceScreen({
     (t, idx, arr) => arr.findIndex((x) => x.sec === t.sec) === idx,
   );
 
-  function createFlashcardFromSelection() {
-    if (!onCreateFlashcard) return;
-    const el = notesRef.current;
-    let selected = "";
-    if (el && el.selectionEnd > el.selectionStart) {
-      selected = notesText.slice(el.selectionStart, el.selectionEnd).trim();
-    } else if (notesText.trim()) {
-      const lines = notesText.split("\n").map((l) => l.trim()).filter(Boolean);
-      selected = lines[lines.length - 1] ?? "";
-    }
-    if (!selected) {
-      onToast?.("Select a line in your notes first to turn it into a flashcard.");
-      return;
-    }
-    const colonIdx = selected.indexOf(":");
-    const front =
-      colonIdx > 3 && colonIdx < 60
-        ? selected.slice(0, colonIdx).trim()
-        : `Explain: ${selected.slice(0, 80)}${selected.length > 80 ? "…" : ""}`;
-    onCreateFlashcard(activeSubjectLabel, front, selected, doc?.id);
-  }
+  void onCreateFlashcard;
+  void activeSubjectLabel;
 
   const [chatInput, setChatInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -693,10 +673,15 @@ export function StudyWorkspaceScreen({
             color: "var(--ln-color-text-secondary)",
           }}
         >
-          <BookOpen size={22} style={{ color: "var(--ln-color-text-tertiary)" }} />
-          <p style={{ margin: 0, fontSize: 12 }}>
-            Click <strong>Open file</strong> to view a local PDF, PPTX, DOCX, XLSX, CSV, TXT, or MD file side by side with your notes and AI assistant.
+          <div style={{ width: 42, height: 42, borderRadius: "var(--ln-radius-lg)", background: "var(--ln-color-surface-sunken)", border: "1px solid var(--ln-color-border-subtle)", display: "grid", placeItems: "center" }}>
+            <BookOpen size={20} style={{ color: "var(--ln-color-text-tertiary)" }} />
+          </div>
+          <p style={{ margin: 0, fontSize: 13, maxWidth: 320, lineHeight: 1.5 }}>
+            Open a local <strong>PDF, PPTX, DOCX, XLSX, CSV, TXT, or MD</strong> file to read side by side with your notes and AI assistant.
           </p>
+          <button type="button" className="ln-btn ln-btn--secondary ln-btn--sm" style={{ marginTop: 4 }} onClick={() => fileInputRef.current?.click()}>
+            Open file from vault
+          </button>
           {highlights.length > 0 ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
               <span className="ln-stat-label" style={{ textTransform: "uppercase", letterSpacing: "0.05em" }}>
@@ -758,26 +743,14 @@ export function StudyWorkspaceScreen({
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
           {bottomLeftTab === "notes" ? (
-            <>
-              <button
-                type="button"
-                className="ln-btn ln-btn--ghost ln-btn--sm"
-                title="Insert YouTube timestamp into notes"
-                onClick={insertTimestamp}
-              >
-                <Clock size={12} /> [{formatMmSs(ytElapsedSec)}]
-              </button>
-              {onCreateFlashcard ? (
-                <button
-                  type="button"
-                  className="ln-btn ln-btn--ghost ln-btn--sm"
-                  title="Turn selected text into an FSRS flashcard"
-                  onClick={createFlashcardFromSelection}
-                >
-                  <Layers size={12} /> + Card
-                </button>
-              ) : null}
-            </>
+            <button
+              type="button"
+              className="ln-btn ln-btn--ghost ln-btn--sm"
+              title="Insert YouTube timestamp into notes"
+              onClick={insertTimestamp}
+            >
+              <Clock size={12} /> [{formatMmSs(ytElapsedSec)}]
+            </button>
           ) : null}
           {doc ? (
             <button type="button" className="ln-btn ln-btn--ghost ln-btn--sm" onClick={() => onOpenDoc(doc.id)}>
@@ -822,7 +795,7 @@ export function StudyWorkspaceScreen({
           className="ln-textarea"
           value={notesText}
           onChange={(e) => updateNotesText(e.target.value)}
-          placeholder="Take study notes here (synced with active note, use [+ timestamp] for YouTube, or select text and click + Card)…"
+          placeholder="Take study notes here (synced with active note, use [+ timestamp] for YouTube)…"
           style={{
             flex: 1,
             border: 0,
@@ -1297,20 +1270,31 @@ export function StudyWorkspaceScreen({
             </button>
           </div>
 
-          {(["pdf", "video", "notes", "ai"] as StudyPaneId[]).map((id) => {
-            const on = allActive.includes(id);
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={on}
-                className={`ln-btn ln-btn--sm ${on ? "ln-btn--primary" : "ln-btn--secondary"}`}
-                onClick={() => togglePane(id)}
-              >
-                {PANE_META[id].label}
-              </button>
-            );
-          })}
+          <div className="ln-tabs" role="group" aria-label="Toggle study panes" style={{ padding: 2 }}>
+            {(["pdf", "video", "notes", "ai"] as StudyPaneId[]).map((id) => {
+              const on = allActive.includes(id);
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={on}
+                  className={`ln-tab${on ? " is-active" : ""}`}
+                  style={{ height: 24, fontSize: 11.5, padding: "0 9px", display: "inline-flex", alignItems: "center", gap: 5 }}
+                  onClick={() => togglePane(id)}
+                >
+                  <span
+                    style={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: "50%",
+                      background: on ? "var(--ln-color-accent)" : "var(--ln-color-border-strong)",
+                    }}
+                  />
+                  {PANE_META[id].label}
+                </button>
+              );
+            })}
+          </div>
           <button
             type="button"
             className="ln-btn ln-btn--ghost ln-btn--icon ln-btn--sm"

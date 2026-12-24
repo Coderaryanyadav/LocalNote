@@ -1908,6 +1908,11 @@ svg.lucide {
   display: inline-flex;
 }
 
+.tree-row-wrap:hover .row-meta,
+.tree-row-wrap:focus-within .row-meta {
+  opacity: 0;
+}
+
 .tree-action-btn {
   width: 20px;
   height: 20px;

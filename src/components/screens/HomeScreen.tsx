@@ -7,7 +7,7 @@ import {
   CheckCircle2,
   Circle,
   FilePlus,
-  Layers,
+  FileText,
   Lock,
   Plus,
   Search,
@@ -67,12 +67,22 @@ function countWords(text: string): number {
   return trimmed ? trimmed.split(/\s+/).length : 0;
 }
 
+function formatHumanDate(iso: string, todayIso: string): string {
+  const target = new Date(`${iso}T12:00:00`);
+  const today = new Date(`${todayIso}T12:00:00`);
+  const diffDays = Math.round((today.getTime() - target.getTime()) / 86400000);
+  if (diffDays === 0) return "Today";
+  if (diffDays === 1) return "Yesterday";
+  if (diffDays === -1) return "Tomorrow";
+  if (diffDays > 1 && diffDays < 7) return `${diffDays}d ago`;
+  return target.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
 export function HomeScreen({
   workspaceId = "",
   docs,
   folders = [],
   tasks,
-  flashcardDueCount,
   onToggleTask,
   onAddTask,
   onOpenDoc,
@@ -83,7 +93,11 @@ export function HomeScreen({
 }: HomeScreenProps) {
   const [now, setNow] = useState(() => new Date());
   const [quickTask, setQuickTask] = useState("");
+  const [showAllFocus, setShowAllFocus] = useState(false);
+  const [showCompleted, setShowCompleted] = useState(false);
+  const [focusIdx, setFocusIdx] = useState(-1);
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [activeGoalNext, setActiveGoalNext] = useState<{ goalTitle: string; topicTitle: string; groupName: string } | null>(null);
   const prefsKey = `ln:home:prefs:${workspaceId || "default"}`;
   const [visibleSections, setVisibleSections] = useState<Record<string, boolean>>(() => {
     try {
@@ -185,6 +199,20 @@ export function HomeScreen({
       const errs = rawErrs ? (JSON.parse(rawErrs) as unknown[]) : [];
 
       setGoalAlerts(alerts);
+      const firstGoalWithPending = safeGoals.find((g) => (g.items ?? []).some((i) => i.status !== "completed"));
+      const pendingItem = firstGoalWithPending
+        ? (firstGoalWithPending.items ?? []).find((i) => i.status !== "completed")
+        : undefined;
+      if (firstGoalWithPending && pendingItem) {
+        const pi = pendingItem as { title?: string; groupName?: string };
+        setActiveGoalNext({
+          goalTitle: firstGoalWithPending.title,
+          topicTitle: pi.title ?? "Next topic",
+          groupName: pi.groupName ?? "",
+        });
+      } else {
+        setActiveGoalNext(null);
+      }
       setOverview({
         goalsCount: safeGoals.length,
         goalsAvgPct,
@@ -249,6 +277,30 @@ export function HomeScreen({
     () => [...stats.overdue, ...stats.dueToday].slice(0, 8),
     [stats.overdue, stats.dueToday],
   );
+  const completedToday = useMemo(
+    () => tasks.filter((t) => t.done && (t.dueDate === todayIso || t.group === "today")).slice(0, 8),
+    [tasks, todayIso],
+  );
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target as HTMLElement | null)?.isContentEditable) return;
+      if (focusTasks.length === 0) return;
+      if (e.key === "j") {
+        e.preventDefault();
+        setFocusIdx((i) => Math.min(focusTasks.length - 1, i + 1));
+      } else if (e.key === "k") {
+        e.preventDefault();
+        setFocusIdx((i) => Math.max(0, i - 1));
+      } else if (e.key === " " && focusIdx >= 0 && focusTasks[focusIdx]) {
+        e.preventDefault();
+        onToggleTask(focusTasks[focusIdx].id);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [focusTasks, focusIdx, onToggleTask]);
   const recentDocs = useMemo(() => docs.slice(0, 6), [docs]);
   const lastDoc = recentDocs[0];
 
@@ -265,10 +317,10 @@ export function HomeScreen({
       <div
         className="screen-inner"
         style={{
-          maxWidth: 1040,
+          maxWidth: 1180,
           margin: "0 auto",
-          padding: "32px 40px 48px",
-          gap: 28,
+          padding: "28px 32px 48px",
+          gap: 24,
         }}
       >
         {/* 1. Editorial Header + Inline Status Strip */}
@@ -513,12 +565,12 @@ export function HomeScreen({
         </section>
         ) : null}
 
-        {/* 3. Hero Focus Row (2-column asymmetric: 1.5fr / 1fr) */}
+        {/* 3. Hero Focus Row (2-column balanced: 1.45fr / 1fr) */}
         {visibleSections.focusRow !== false ? (
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "minmax(0, 1.5fr) minmax(0, 1fr)",
+            gridTemplateColumns: "minmax(0, 1.45fr) minmax(0, 1fr)",
             gap: 16,
             alignItems: "start",
           }}
@@ -529,7 +581,7 @@ export function HomeScreen({
               background: "var(--ln-color-surface)",
               border: "1px solid var(--ln-color-border)",
               borderRadius: "var(--ln-radius-lg)",
-              padding: 18,
+              padding: 20,
               display: "flex",
               flexDirection: "column",
               gap: 12,
@@ -554,10 +606,10 @@ export function HomeScreen({
                   placeholder="+ Add a task for today…"
                   value={quickTask}
                   onChange={(e) => setQuickTask(e.target.value)}
-                  style={{ height: 32, fontSize: 13 }}
+                  style={{ height: 34, fontSize: 13 }}
                 />
                 {quickTask.trim() ? (
-                  <button type="submit" className="ln-btn ln-btn--primary ln-btn--sm" style={{ height: 32 }}>
+                  <button type="submit" className="ln-btn ln-btn--primary ln-btn--sm" style={{ height: 34 }}>
                     Add
                   </button>
                 ) : null}
@@ -567,7 +619,7 @@ export function HomeScreen({
             {focusTasks.length === 0 ? (
               <div
                 style={{
-                  padding: "18px 0",
+                  padding: "20px 0",
                   fontSize: 13,
                   color: "var(--ln-color-text-tertiary)",
                   display: "flex",
@@ -593,7 +645,7 @@ export function HomeScreen({
               </div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                {focusTasks.map((task) => {
+                {(showAllFocus ? focusTasks : focusTasks.slice(0, 6)).map((task, idx) => {
                   const isOverdue = Boolean(task.dueDate && task.dueDate < todayIso && !task.done);
                   return (
                     <div
@@ -602,8 +654,9 @@ export function HomeScreen({
                         display: "flex",
                         alignItems: "center",
                         gap: 10,
-                        padding: "7px 6px",
+                        padding: "8px 6px",
                         borderRadius: "var(--ln-radius-sm)",
+                        background: focusIdx === idx ? "var(--ln-color-surface-sunken)" : "transparent",
                         borderBottom: "1px solid var(--ln-color-border-subtle)",
                       }}
                     >
@@ -614,10 +667,11 @@ export function HomeScreen({
                         style={{
                           background: "none",
                           border: 0,
-                          padding: 0,
+                          padding: 2,
                           display: "flex",
                           cursor: "pointer",
                           color: task.done ? "var(--ln-color-accent)" : "var(--ln-color-text-tertiary)",
+                          flex: "none",
                         }}
                       >
                         {task.done ? <CheckCircle2 size={16} /> : <Circle size={16} />}
@@ -633,8 +687,8 @@ export function HomeScreen({
                           border: 0,
                           padding: 0,
                           cursor: "pointer",
-                          fontSize: 13,
-                          color: task.done ? "var(--ln-color-text-tertiary)" : "var(--ln-color-text-primary)",
+                          fontSize: 13.5,
+                          color: task.done ? "var(--ln-color-text-tertiary)" : "var(--ln-color-text)",
                           textDecoration: task.done ? "line-through" : "none",
                           overflow: "hidden",
                           textOverflow: "ellipsis",
@@ -643,229 +697,274 @@ export function HomeScreen({
                       >
                         {task.title}
                       </button>
-                      {isOverdue ? (
+                      {isOverdue && task.dueDate ? (
                         <span
                           style={{
                             fontFamily: "var(--ln-font-mono)",
-                            fontSize: 10,
-                            padding: "2px 6px",
-                            borderRadius: 4,
-                            background: "rgba(220, 38, 38, 0.1)",
-                            color: "var(--ln-color-danger-text, #dc2626)",
+                            fontSize: 10.5,
+                            padding: "2px 7px",
+                            borderRadius: "var(--ln-radius-sm)",
+                            background: "var(--ln-color-danger-subtle)",
+                            color: "var(--ln-color-danger-text)",
                             flex: "none",
                           }}
                         >
-                          {task.dueDate}
+                          {formatHumanDate(task.dueDate, todayIso)}
                         </span>
                       ) : null}
                     </div>
                   );
                 })}
+                {focusTasks.length > 6 ? (
+                  <button
+                    type="button"
+                    className="ln-btn ln-btn--ghost ln-btn--sm"
+                    style={{ alignSelf: "flex-start", height: 26, fontSize: 12, marginTop: 4 }}
+                    onClick={() => setShowAllFocus((v) => !v)}
+                  >
+                    {showAllFocus ? "Show less" : `Show all (${focusTasks.length})`}
+                  </button>
+                ) : null}
+                {completedToday.length > 0 ? (
+                  <div style={{ marginTop: 6 }}>
+                    <button
+                      type="button"
+                      className="ln-btn ln-btn--ghost ln-btn--sm"
+                      style={{ height: 24, fontSize: 11.5, color: "var(--ln-color-text-tertiary)" }}
+                      onClick={() => setShowCompleted((v) => !v)}
+                    >
+                      {showCompleted ? "▾" : "▸"} Completed ({completedToday.length})
+                    </button>
+                    {showCompleted ? (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 2, marginTop: 4 }}>
+                        {completedToday.map((t) => (
+                          <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 6px", opacity: 0.65 }}>
+                            <button
+                              type="button"
+                              onClick={() => onToggleTask(t.id)}
+                              style={{ background: "none", border: 0, padding: 0, cursor: "pointer", color: "var(--ln-color-accent)", display: "flex" }}
+                            >
+                              <CheckCircle2 size={14} />
+                            </button>
+                            <span style={{ fontSize: 12.5, textDecoration: "line-through" }}>{t.title}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
             )}
           </section>
 
-          {/* Right: Continue Studying */}
-          <section
-            style={{
-              background: "var(--ln-color-surface)",
-              border: "1px solid var(--ln-color-border)",
-              borderRadius: "var(--ln-radius-lg)",
-              padding: 18,
-              display: "flex",
-              flexDirection: "column",
-              gap: 10,
-            }}
-          >
-            <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Continue Studying</h2>
-
-            <button
-              type="button"
-              onClick={() => onNavigate("study-workspace")}
-              className="ln-btn ln-btn--primary"
+          {/* Right column: Continue Studying + Compact 2×2 At a Glance */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+            <section
               style={{
-                justifyContent: "space-between",
-                height: "auto",
-                padding: "10px 12px",
-                textAlign: "left",
+                background: "var(--ln-color-surface)",
+                border: "1px solid var(--ln-color-border)",
+                borderRadius: "var(--ln-radius-lg)",
+                padding: 18,
+                display: "flex",
+                flexDirection: "column",
+                gap: 10,
               }}
             >
-              <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                <BookOpen size={15} />
-                <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-                  <span style={{ fontSize: 13, fontWeight: 600 }}>Study Workspace</span>
-                  <span
-                    style={{
-                      fontSize: 11,
-                      opacity: 0.85,
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {lastDoc ? `Resume ${formatDocTitle(lastDoc.title)}` : "PDF, Video, Notes & AI"}
+              <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Continue Studying</h2>
+
+              <button
+                type="button"
+                onClick={() => onNavigate("study-workspace")}
+                className="ln-btn ln-btn--primary"
+                style={{
+                  justifyContent: "space-between",
+                  height: "auto",
+                  padding: "10px 12px",
+                  textAlign: "left",
+                }}
+              >
+                <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                  <BookOpen size={15} />
+                  <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+                    <span style={{ fontSize: 13, fontWeight: 600 }}>Study Workspace</span>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        opacity: 0.88,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {lastDoc ? `Resume ${formatDocTitle(lastDoc.title)}` : "PDF, PPTX, Video, Notes & AI"}
+                    </span>
                   </span>
                 </span>
-              </span>
-              <ArrowRight size={14} />
-            </button>
+                <ArrowRight size={14} />
+              </button>
 
-            <button
-              type="button"
-              onClick={() => onNavigate("flashcards")}
-              className="ln-list-row"
-              style={{ padding: "10px 12px" }}
-            >
-              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <Layers size={15} style={{ color: "var(--ln-color-text-tertiary)" }} />
-                <span style={{ fontSize: 13, fontWeight: 500 }}>FSRS Review</span>
-              </span>
-              <span
-                style={{
-                  fontFamily: "var(--ln-font-mono)",
-                  fontSize: 11,
-                  color: flashcardDueCount > 0 ? "var(--ln-color-accent)" : "var(--ln-color-text-tertiary)",
-                }}
-              >
-                {flashcardDueCount > 0 ? `${flashcardDueCount} due →` : "All caught up"}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onCreateDoc}
-              className="ln-list-row"
-              style={{ padding: "10px 12px" }}
-            >
-              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <FilePlus size={15} style={{ color: "var(--ln-color-text-tertiary)" }} />
-                <span style={{ fontSize: 13, fontWeight: 500 }}>Quick Capture</span>
-              </span>
-              <span
-                style={{
-                  fontFamily: "var(--ln-font-mono)",
-                  fontSize: 11,
-                  color: "var(--ln-color-text-tertiary)",
-                }}
-              >
-                New note →
-              </span>
-            </button>
-          </section>
-        </div>
-        ) : null}
-
-        {/* 3b. Everything at a Glance (Bird's-Eye Row) */}
-        {visibleSections.glance !== false ? (
-        <section
-          aria-label="Everything at a glance"
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-            gap: 12,
-          }}
-        >
-          {[
-            {
-              key: "goals",
-              label: "Goals & CART",
-              icon: Target,
-              value: overview.goalsCount > 0 ? `${overview.goalsCount} active` : "None yet",
-              meta: overview.goalsCount > 0 ? `${overview.goalsAvgPct}% roadmap avg` : "Add a goal →",
-              warn: goalAlerts.length > 0,
-              onClick: () => onNavigate("goals"),
-            },
-            {
-              key: "monitor",
-              label: "Attendance",
-              icon: Activity,
-              value: overview.attCount > 0 ? `${overview.attLowestPct}% min` : "No subjects",
-              meta:
-                overview.attBelowCount > 0
-                  ? `${overview.attBelowCount} below 75%`
-                  : overview.attCount > 0
-                    ? `${overview.attCount} tracked · safe`
-                    : "Track 75% →",
-              warn: overview.attBelowCount > 0,
-              onClick: () => onNavigate("monitor"),
-            },
-            {
-              key: "tasks",
-              label: "Tasks & Calendar",
-              icon: CalendarCheck,
-              value: `${tasks.filter((t) => !t.done).length} open`,
-              meta:
-                stats.overdue.length > 0
-                  ? `${stats.overdue.length} overdue`
-                  : `${tasks.filter((t) => t.done).length} completed`,
-              warn: stats.overdue.length > 0,
-              onClick: () => onNavigate("tasks"),
-            },
-            {
-              key: "lab",
-              label: "Lab & Systems",
-              icon: Server,
-              value: `${overview.vmCount} VMs`,
-              meta: `${overview.errCount} error ${overview.errCount === 1 ? "log" : "logs"}`,
-              warn: false,
-              onClick: () => onNavigate("lab"),
-            },
-          ].map((card) => {
-            const Icon = card.icon;
-            return (
               <button
-                key={card.key}
                 type="button"
-                onClick={card.onClick}
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "flex-start",
-                  gap: 6,
-                  padding: "14px 16px",
-                  textAlign: "left",
-                  background: "var(--ln-color-surface)",
-                  border: card.warn
-                    ? "1px solid var(--ln-color-warning-border)"
-                    : "1px solid var(--ln-color-border)",
-                  borderRadius: "var(--ln-radius-lg)",
-                  cursor: "pointer",
-                  color: "var(--ln-color-text-primary)",
-                }}
+                onClick={() => onNavigate("goals")}
+                className="ln-list-row"
+                style={{ padding: "10px 12px" }}
               >
-                <span
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 6,
-                    fontFamily: "var(--ln-font-mono)",
-                    fontSize: 10.5,
-                    letterSpacing: "0.04em",
-                    textTransform: "uppercase",
-                    color: "var(--ln-color-text-tertiary)",
-                  }}
-                >
-                  <Icon size={12} />
-                  {card.label}
-                </span>
-                <span style={{ fontSize: 16, fontWeight: 600, letterSpacing: "-0.01em" }}>
-                  {card.value}
+                <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                  <Target size={15} style={{ color: "var(--ln-color-accent)", flex: "none" }} />
+                  <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", minWidth: 0 }}>
+                    <span style={{ fontSize: 12.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100%" }}>
+                      {activeGoalNext ? activeGoalNext.topicTitle : "Active Goal"}
+                    </span>
+                    <span style={{ fontSize: 11, color: "var(--ln-color-text-tertiary)" }}>
+                      {activeGoalNext ? activeGoalNext.goalTitle : "Set up your next goal"}
+                    </span>
+                  </span>
                 </span>
                 <span
                   style={{
                     fontFamily: "var(--ln-font-mono)",
                     fontSize: 11,
-                    color: card.warn
-                      ? "var(--ln-color-warning-text)"
-                      : "var(--ln-color-text-secondary)",
+                    color: "var(--ln-color-accent)",
+                    flex: "none",
                   }}
                 >
-                  {card.meta}
+                  {activeGoalNext ? "Resume →" : "Start →"}
                 </span>
               </button>
-            );
-          })}
-        </section>
+
+              <button
+                type="button"
+                onClick={onCreateDoc}
+                className="ln-list-row"
+                style={{ padding: "10px 12px" }}
+              >
+                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <FilePlus size={15} style={{ color: "var(--ln-color-text-tertiary)" }} />
+                  <span style={{ fontSize: 13, fontWeight: 500 }}>Quick Capture</span>
+                </span>
+                <span
+                  style={{
+                    fontFamily: "var(--ln-font-mono)",
+                    fontSize: 11,
+                    color: "var(--ln-color-text-tertiary)",
+                  }}
+                >
+                  New note →
+                </span>
+              </button>
+            </section>
+
+            {visibleSections.glance !== false ? (
+              <section
+                aria-label="Everything at a glance"
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                  gap: 10,
+                }}
+              >
+                {[
+                  {
+                    key: "goals",
+                    label: "Goals",
+                    icon: Target,
+                    value: overview.goalsCount > 0 ? `${overview.goalsCount} active` : "None yet",
+                    meta: overview.goalsCount > 0 ? `${overview.goalsAvgPct}% avg` : "Add goal →",
+                    warn: goalAlerts.length > 0,
+                    onClick: () => onNavigate("goals"),
+                  },
+                  {
+                    key: "monitor",
+                    label: "Attendance",
+                    icon: Activity,
+                    value: overview.attCount > 0 ? `${overview.attLowestPct}% min` : "No subjects",
+                    meta:
+                      overview.attBelowCount > 0
+                        ? `${overview.attBelowCount} below 75%`
+                        : overview.attCount > 0
+                          ? `${overview.attCount} safe`
+                          : "Track 75% →",
+                    warn: overview.attBelowCount > 0,
+                    onClick: () => onNavigate("monitor"),
+                  },
+                  {
+                    key: "tasks",
+                    label: "Open Tasks",
+                    icon: CalendarCheck,
+                    value: `${tasks.filter((t) => !t.done).length}`,
+                    meta:
+                      stats.overdue.length > 0
+                        ? `${stats.overdue.length} overdue`
+                        : `${tasks.filter((t) => t.done).length} done`,
+                    warn: stats.overdue.length > 0,
+                    onClick: () => onNavigate("tasks"),
+                  },
+                  {
+                    key: "lab",
+                    label: "Lab",
+                    icon: Server,
+                    value: `${overview.vmCount} VMs`,
+                    meta: `${overview.errCount} logs`,
+                    warn: false,
+                    onClick: () => onNavigate("lab"),
+                  },
+                ].map((card) => {
+                  const Icon = card.icon;
+                  return (
+                    <button
+                      key={card.key}
+                      type="button"
+                      onClick={card.onClick}
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "flex-start",
+                        gap: 4,
+                        padding: "12px 14px",
+                        textAlign: "left",
+                        background: "var(--ln-color-surface)",
+                        border: card.warn
+                          ? "1px solid var(--ln-color-warning-border)"
+                          : "1px solid var(--ln-color-border)",
+                        borderRadius: "var(--ln-radius-lg)",
+                        cursor: "pointer",
+                        color: "var(--ln-color-text)",
+                      }}
+                    >
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 5,
+                          fontSize: 11,
+                          color: "var(--ln-color-text-tertiary)",
+                          fontWeight: 500,
+                        }}
+                      >
+                        <Icon size={12} />
+                        {card.label}
+                      </span>
+                      <span style={{ fontSize: 15, fontWeight: 600, letterSpacing: "-0.01em" }}>
+                        {card.value}
+                      </span>
+                      <span
+                        style={{
+                          fontFamily: "var(--ln-font-mono)",
+                          fontSize: 10.5,
+                          color: card.warn
+                            ? "var(--ln-color-warning-text)"
+                            : "var(--ln-color-text-secondary)",
+                        }}
+                      >
+                        {card.meta}
+                      </span>
+                    </button>
+                  );
+                })}
+              </section>
+            ) : null}
+          </div>
+        </div>
         ) : null}
 
         {/* 4. Recent Notes Grid */}
@@ -944,14 +1043,21 @@ export function HomeScreen({
                     >
                       <span
                         style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 6,
                           fontSize: 14,
                           fontWeight: 600,
                           overflow: "hidden",
                           textOverflow: "ellipsis",
                           whiteSpace: "nowrap",
+                          minWidth: 0,
                         }}
                       >
-                        {formatDocTitle(doc.title)}
+                        <FileText size={14} style={{ flex: "none", color: "var(--ln-color-text-tertiary)" }} />
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {formatDocTitle(doc.title)}
+                        </span>
                       </span>
                       <span style={{ display: "inline-flex", alignItems: "center", gap: 4, flex: "none", color: "var(--ln-color-text-tertiary)" }}>
                         {doc.starred ? <Star size={12} /> : null}

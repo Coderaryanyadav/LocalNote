@@ -2104,6 +2104,18 @@ export function TasksCalendarScreen({
                       placeholder="Add file name, citation, or exhibit reference…"
                       value={attachmentInput}
                       onChange={(e) => setAttachmentInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          const val = attachmentInput.trim();
+                          if (!val) return;
+                          setModalDraft({
+                            ...modalDraft,
+                            attachments: [...modalDraft.attachments, val],
+                          });
+                          setAttachmentInput("");
+                        }
+                      }}
                     />
                     <button
                       type="button"

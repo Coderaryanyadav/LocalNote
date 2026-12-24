@@ -12,6 +12,9 @@ import type { DraftBlock } from "./components/screens/PlannerScreen";
 const PlannerScreen = lazy(() =>
   import("./components/screens/PlannerScreen").then((m) => ({ default: m.PlannerScreen })),
 );
+const CanvasScreen = lazy(() =>
+  import("./components/screens/CanvasScreen").then((m) => ({ default: m.CanvasScreen })),
+);
 import { MonitorScreen } from "./features/monitoring/MonitorScreen";
 import { LabSystemsScreen } from "./features/monitoring/LabSystemsScreen";
 import { GoalsScreen } from "./features/goals/GoalsScreen";
@@ -191,7 +194,7 @@ export default function App() {
   );
 
   const [explorerOpen, setExplorerOpen] = useState<boolean>(() => window.innerWidth >= 860);
-  const [aiOpen, setAiOpen] = useState<boolean>(() => window.innerWidth >= 1180);
+  const [aiOpen, setAiOpen] = useState<boolean>(() => window.innerWidth >= 1440);
 
   const [selectedModelId, setSelectedModelId] = usePersistentState<string>("ln:model", "");
   const [liveModels, setLiveModels] = useState<
@@ -745,6 +748,7 @@ export default function App() {
       "3": "study-workspace",
       "4": "tasks",
       "5": "goals",
+      "6": "whiteboard",
       ",": "settings",
     };
     function onKey(e: KeyboardEvent) {
@@ -1108,12 +1112,13 @@ export default function App() {
             .filter((w) => w.length >= 3),
         ),
       );
+      const folderOnly = localStorage.getItem("ln:ai-folder-only") !== "false";
       const activeFolderId = activeDoc?.folderId ?? null;
       const authorizedDocs = docs.filter(
         (d) =>
           !d.isPrivate &&
           contextOverrides[d.id] !== false &&
-          (activeDoc ? (d.folderId ?? null) === activeFolderId : true),
+          (folderOnly && activeDoc ? (d.folderId ?? null) === activeFolderId : true),
       );
       const ranked = authorizedDocs
         .map((d) => {
@@ -1268,7 +1273,7 @@ export default function App() {
           setAiGenerating(false);
           aiAbortRef.current = null;
           const aborted = err instanceof DOMException && err.name === "AbortError";
-          const msg = aborted ? "Stopped." : err instanceof Error ? err.message : String(err);
+          const msg = aborted ? "Stopped." : formatError(err);
           setConversations((prev) =>
             prev.map((c) =>
               c.id !== activeConversationId
@@ -1496,34 +1501,36 @@ export default function App() {
             {activeView === "goals" || activeView === "monitor" || activeView === "lab" ? (
               <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
                 <div className="view-subnav" role="tablist" aria-label="Goals and monitoring sections">
-                  <div className="ln-tabs">
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeView === "goals"}
-                      className={`ln-tab${activeView === "goals" ? " is-active" : ""}`}
-                      onClick={() => setActiveView("goals")}
-                    >
-                      Goals (LTM &amp; CART)
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeView === "monitor"}
-                      className={`ln-tab${activeView === "monitor" ? " is-active" : ""}`}
-                      onClick={() => setActiveView("monitor")}
-                    >
-                      Attendance &amp; Time
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeView === "lab"}
-                      className={`ln-tab${activeView === "lab" ? " is-active" : ""}`}
-                      onClick={() => setActiveView("lab")}
-                    >
-                      Lab &amp; Systems
-                    </button>
+                  <div style={{ maxWidth: 1180, width: "100%", margin: "0 auto", padding: "0 16px" }}>
+                    <div className="ln-tabs">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeView === "goals"}
+                        className={`ln-tab${activeView === "goals" ? " is-active" : ""}`}
+                        onClick={() => setActiveView("goals")}
+                      >
+                        Goals (LTM &amp; CART)
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeView === "monitor"}
+                        className={`ln-tab${activeView === "monitor" ? " is-active" : ""}`}
+                        onClick={() => setActiveView("monitor")}
+                      >
+                        Attendance &amp; Time
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeView === "lab"}
+                        className={`ln-tab${activeView === "lab" ? " is-active" : ""}`}
+                        onClick={() => setActiveView("lab")}
+                      >
+                        Lab &amp; Systems
+                      </button>
+                    </div>
                   </div>
                 </div>
                 {activeView === "goals" ? (
@@ -1565,6 +1572,12 @@ export default function App() {
                   <LabSystemsScreen workspaceId={workspaceId} onToast={showToast} />
                 )}
               </div>
+            ) : null}
+
+            {activeView === "whiteboard" ? (
+              <Suspense fallback={<div style={{ padding: 24, fontSize: 13 }}>Loading Canvas…</div>}>
+                <CanvasScreen workspaceId={workspaceId} />
+              </Suspense>
             ) : null}
 
             {activeView === "settings" || activeView === "ai-lab" || activeView === "context-inspector" ? (
@@ -1733,6 +1746,13 @@ export default function App() {
                     void refreshModelsNow(true);
                   }}
                   onOpenDoc={openDoc}
+                  onInsertIntoNote={(text) => {
+                    if (!activeDoc) return;
+                    changeDoc(activeDoc.id, {
+                      content: `${activeDoc.content}${activeDoc.content.trim() ? "\n\n" : ""}${text}`,
+                    });
+                    showToast(`Inserted into “${activeDoc.title}”.`);
+                  }}
                   onClose={() => setAiOpen(false)}
                   onToast={showToast}
                 />

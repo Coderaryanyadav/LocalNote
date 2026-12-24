@@ -257,7 +257,7 @@ export function Explorer({
     notes: true,
   });
   const [openFolders, setOpenFolders] = useState<Set<string>>(
-    () => new Set(["inbox", "projects", "thesis"]),
+    () => new Set(rootFolders[0] ? [rootFolders[0].id] : []),
   );
   const knownFolders = useRef<Set<string>>(new Set(folders.map((folder) => folder.id)));
 
@@ -496,11 +496,9 @@ export function Explorer({
           </div>
         ) : (
           <>
-            <Section id="favorites" title="Favorites" count={favorites.length}>
-              {favorites.length === 0 ? (
-                <p className="empty-line">Star a document to keep it here.</p>
-              ) : (
-                favorites.map((doc) => (
+            {favorites.length > 0 ? (
+              <Section id="favorites" title="Favorites" count={favorites.length}>
+                {favorites.map((doc) => (
                   <button
                     key={doc.id}
                     type="button"
@@ -511,9 +509,9 @@ export function Explorer({
                     <Star size={13} className="row-star" />
                     <span className="row-label">{doc.title}</span>
                   </button>
-                ))
-              )}
-            </Section>
+                ))}
+              </Section>
+            ) : null}
 
             <Section id="recents" title="Recent files" count={recentDocs.length}>
               {recentDocs.map((doc) => (
@@ -549,8 +547,9 @@ export function Explorer({
               </div>
             </Section>
 
-            <Section id="notes" title="Notes" count={notes.length}>
-              {notes.map((doc) => (
+            {notes.length > 0 ? (
+              <Section id="notes" title="Notes" count={notes.length}>
+                {notes.map((doc) => (
                   <DocRow
                     key={doc.id}
                     doc={doc}
@@ -560,8 +559,9 @@ export function Explorer({
                     onRename={onRenameDoc}
                     onDelete={onDeleteDoc}
                   />
-              ))}
-            </Section>
+                ))}
+              </Section>
+            ) : null}
           </>
         )}
       </div>

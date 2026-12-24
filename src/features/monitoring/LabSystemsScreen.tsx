@@ -120,7 +120,7 @@ export function LabSystemsScreen({ workspaceId, onToast }: LabSystemsScreenProps
 
   return (
     <div className="screen-scroll">
-      <div className="screen-inner" style={{ maxWidth: 1040, margin: "0 auto", gap: 18 }}>
+      <div className="screen-inner" style={{ maxWidth: 1180, margin: "0 auto", gap: 18 }}>
         <div className="screen-header">
           <div>
             <h1 className="screen-title">Lab &amp; Systems</h1>

@@ -220,7 +220,11 @@ function buildSchedule(
           category: "research",
           status: "todo",
           done: false,
-          attachments: [`goal:${goalTitle}`, `group:${it.groupName}`],
+          attachments: [
+            `goal-item:${it.id}`,
+            `goal:${goalTitle}`,
+            `group:${it.groupName}`,
+          ],
         });
         cursor += sessionMins + 10;
         usedToday += sessionMins;
@@ -771,7 +775,7 @@ export function GoalWizardModal({
                         padding: "6px 10px",
                         borderRadius: 6,
                         background: "var(--ln-color-surface)",
-                        borderLeft: "3px solid var(--ln-color-accent)",
+                        border: "1px solid var(--ln-color-border-subtle)",
                         fontSize: 11.5,
                         fontFamily: "var(--ln-font-mono)",
                       }}

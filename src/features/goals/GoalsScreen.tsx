@@ -124,7 +124,10 @@ export function GoalsScreen({
     backend
       .getSetting(`goals_data:${workspaceId}`)
       .then((raw) => {
-        if (!cancelled) setGoals(raw ? (JSON.parse(raw) as GoalRecord[]) : []);
+        if (cancelled) return;
+        const loaded = raw ? (JSON.parse(raw) as GoalRecord[]) : [];
+        setGoals(loaded);
+        if (loaded.length > 0) setSelectedId((prev) => prev ?? loaded[0].id);
       })
       .catch(() => {
         if (!cancelled) setGoals([]);
@@ -153,7 +156,7 @@ export function GoalsScreen({
     const st = goalStats(activeGoal);
     return (
       <div className="screen-scroll">
-        <div className="screen-inner" style={{ maxWidth: 1040, margin: "0 auto", gap: 16 }}>
+        <div className="screen-inner" style={{ maxWidth: 1180, margin: "0 auto", gap: 16 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <button
@@ -220,7 +223,7 @@ export function GoalsScreen({
                         padding: confirmDelete ? "0 8px" : "0 6px",
                         background: confirmDelete ? "var(--ln-color-danger-text)" : undefined,
                         borderColor: confirmDelete ? "var(--ln-color-danger-text)" : undefined,
-                        color: confirmDelete ? "#fff" : "var(--ln-color-text-tertiary)",
+                        color: confirmDelete ? "var(--ln-color-surface)" : "var(--ln-color-text-tertiary)",
                       }}
                       title="Delete goal"
                       onClick={() => {
@@ -276,7 +279,12 @@ export function GoalsScreen({
                         category: "research" as const,
                         status: "todo" as const,
                         done: false,
-                        attachments: [`goal:${activeGoal.title}`, `group:${it.groupName}`],
+                        attachments: [
+                          `goal-id:${activeGoal.id}`,
+                          `goal-item:${it.id}`,
+                          `goal:${activeGoal.title}`,
+                          `group:${it.groupName}`,
+                        ],
                       };
                     });
                     onScheduleTasks(tasks);
@@ -626,7 +634,7 @@ export function GoalsScreen({
 
   return (
     <div className="screen-scroll">
-      <div className="screen-inner" style={{ maxWidth: 1040, margin: "0 auto", gap: 18 }}>
+      <div className="screen-inner" style={{ maxWidth: 1180, margin: "0 auto", gap: 18 }}>
         <div className="screen-header">
           <div>
             <h1 className="screen-title">Goals (LTM &amp; CART)</h1>

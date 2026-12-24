@@ -3,6 +3,7 @@ import { Card } from "@openuidev/react-ui";
 import {
   Check,
   ChevronDown,
+  Copy,
   Cpu,
   FileText,
   History,
@@ -72,6 +73,7 @@ interface AiPanelProps {
   onUndoAiEdit?: (docId: string, previousContent: string, messageId: string) => void;
   onStartLmStudio?: () => void;
   onOpenDoc: (id: string) => void;
+  onInsertIntoNote?: (content: string) => void;
   onClose: () => void;
   onToast: (message: string) => void;
 }
@@ -128,6 +130,7 @@ export function AiPanel({
   onUndoAiEdit,
   onStartLmStudio,
   onOpenDoc,
+  onInsertIntoNote,
   onClose,
   onToast,
 }: AiPanelProps) {
@@ -182,11 +185,36 @@ export function AiPanel({
 
   return (
     <aside className="ai-panel" aria-label="AI assistant preview" style={{ width }}>
-      <header className="ai-header">
+      <header className="ai-header" style={{ gap: 8 }}>
         <span className="ai-header-title">
           <Sparkles size={15} />
           AI Assistant
         </span>
+        <span
+          className="status-dot"
+          style={{
+            background: aiLoading
+              ? "var(--ln-color-warning-text)"
+              : aiOnline
+                ? "var(--ln-color-success-text)"
+                : "var(--ln-color-text-tertiary)",
+          }}
+        />
+        {!aiOnline && onStartLmStudio ? (
+          <button
+            type="button"
+            className="ln-btn ln-btn--secondary ln-btn--sm"
+            disabled={aiLoading}
+            style={{ height: 22, fontSize: 10.5, padding: "0 8px" }}
+            onClick={onStartLmStudio}
+          >
+            {aiLoading ? "Loading…" : "Load"}
+          </button>
+        ) : (
+          <span style={{ fontSize: 11, color: aiOnline ? "var(--ln-color-success-text)" : "var(--ln-color-text-tertiary)", fontWeight: 500 }}>
+            {aiLoading ? "Loading…" : aiOnline ? "Ready" : "Offline"}
+          </span>
+        )}
         <span className="spacer" />
         <Tooltip label="Collapse AI panel" shortcut="⌘J">
           <button
@@ -201,260 +229,206 @@ export function AiPanel({
         </Tooltip>
       </header>
 
-      <div className="ai-selectors">
-        <div className="ai-selector-row">
-          <span className="ai-selector-label">Model</span>
-          <div className="popover-wrap" style={{ flex: 1 }} ref={modelRef}>
-            <button
-              type="button"
-              className="ai-select-btn"
-              aria-haspopup="menu"
-              aria-expanded={modelMenuOpen}
-              aria-label={`Model: ${model.label}`}
-              data-testid="model-selector"
-              onClick={() => setModelMenuOpen((v) => !v)}
-            >
-              <Cpu size={14} />
-              <span className="ai-select-label">{model.label}</span>
-              <span className="ai-model-meta">{model.meta}</span>
-              <ChevronDown size={13} />
-            </button>
-            {modelMenuOpen ? (
-              <div className="ln-menu popover popover-left popover-wide" role="menu" aria-label="Models">
-                <div className="ln-menu-label">Local models</div>
-                {models.length === 0 ? (
-                  <div className="ln-stat-label" style={{ padding: "8px 10px" }}>
-                    No local runtime connected. Start Ollama or LM Studio and check AI Lab.
-                  </div>
-                ) : (
-                  models.map((option) => {
-                    const active = option.id === model.id;
-                    return (
-                      <button
-                        key={option.id}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={active}
-                        className="ln-menu-item"
-                        data-testid={`model-${option.id}`}
-                        onClick={() => {
-                          onSelectModel(option.id);
-                          setModelMenuOpen(false);
-                        }}
-                      >
-                        <Cpu size={15} />
-                        <span className="menu-item-text">
-                          <span className="menu-item-title">{option.label}</span>
-                          <span className="menu-item-desc">{option.meta}</span>
-                        </span>
-                        {active ? <Check size={15} className="menu-check" /> : null}
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="ai-selector-row">
-          <span className="ai-selector-label">Chat</span>
-          <div className="popover-wrap" style={{ flex: 1 }} ref={historyRef}>
-            <button
-              type="button"
-              className="ai-select-btn"
-              aria-haspopup="menu"
-              aria-expanded={historyMenuOpen}
-              aria-label={`Conversation history: ${conversation?.title ?? "No conversation"}`}
-              data-testid="conversation-selector"
-              onClick={() => setHistoryMenuOpen((v) => !v)}
-            >
-              <History size={14} />
-              <span className="ai-select-label">{conversation?.title ?? "No conversation"}</span>
-              <ChevronDown size={13} />
-            </button>
-            {historyMenuOpen ? (
-              <div
-                className="ln-menu popover popover-left popover-wide"
-                role="menu"
-                aria-label="Conversation history"
-              >
-                <div className="ln-menu-label">Conversation history</div>
-                {conversations.map((item) => {
-                  const active = item.id === conversation?.id;
-                  const isEditing = editingChatId === item.id;
+      <div className="ai-selectors" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr) auto", gap: 6, alignItems: "center", padding: "8px 10px" }}>
+        <div className="popover-wrap" style={{ minWidth: 0 }} ref={modelRef}>
+          <button
+            type="button"
+            className="ai-select-btn"
+            style={{ width: "100%" }}
+            aria-haspopup="menu"
+            aria-expanded={modelMenuOpen}
+            aria-label={`Model: ${model.label}`}
+            data-testid="model-selector"
+            onClick={() => setModelMenuOpen((v) => !v)}
+          >
+            <Cpu size={13} />
+            <span className="ai-select-label">{model.label}</span>
+            <ChevronDown size={12} />
+          </button>
+          {modelMenuOpen ? (
+            <div className="ln-menu popover popover-left popover-wide" role="menu" aria-label="Models">
+              <div className="ln-menu-label">Local models</div>
+              {models.length === 0 ? (
+                <div className="ln-stat-label" style={{ padding: "8px 10px" }}>
+                  No local runtime connected. Start Ollama or LM Studio and check AI Lab.
+                </div>
+              ) : (
+                models.map((option) => {
+                  const active = option.id === model.id;
                   return (
-                    <div
-                      key={item.id}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 4,
-                        padding: "2px 4px",
-                        borderRadius: "var(--ln-radius-sm)",
-                        background: active ? "var(--ln-color-surface-sunken)" : "transparent",
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={active}
+                      className="ln-menu-item"
+                      data-testid={`model-${option.id}`}
+                      onClick={() => {
+                        onSelectModel(option.id);
+                        setModelMenuOpen(false);
                       }}
                     >
-                      {isEditing ? (
-                        <form
-                          style={{ display: "flex", alignItems: "center", gap: 4, flex: 1, padding: "2px 4px" }}
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            const next = editingChatTitle.trim();
-                            if (next && onRenameConversation) onRenameConversation(item.id, next);
-                            setEditingChatId(null);
-                          }}
-                        >
-                          <input
-                            className="ln-input"
-                            style={{ height: 26, fontSize: 12, flex: 1, minWidth: 0 }}
-                            value={editingChatTitle}
-                            onChange={(e) => setEditingChatTitle(e.target.value)}
-                            autoFocus
-                            onKeyDown={(e) => {
-                              if (e.key === "Escape") setEditingChatId(null);
-                            }}
-                          />
-                          <button type="submit" className="ln-btn ln-btn--primary ln-btn--icon ln-btn--sm" style={{ width: 24, height: 24 }} aria-label="Save title">
-                            <Check size={12} />
-                          </button>
-                        </form>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            role="menuitemradio"
-                            aria-checked={active}
-                            className="ln-menu-item"
-                            style={{ flex: 1, minWidth: 0, background: "transparent" }}
-                            data-testid={`conversation-${item.id}`}
-                            onClick={() => {
-                              onSelectConversation(item.id);
-                              setHistoryMenuOpen(false);
-                            }}
-                          >
-                            <History size={14} />
-                            <span className="menu-item-text">
-                              <span className="menu-item-title">{item.title}</span>
-                              <span className="menu-item-desc">{item.updatedLabel}</span>
-                            </span>
-                            {active ? <Check size={14} className="menu-check" /> : null}
-                          </button>
-                          {onRenameConversation ? (
-                            <button
-                              type="button"
-                              className="ln-btn ln-btn--ghost ln-btn--icon ln-btn--sm"
-                              style={{ width: 24, height: 24, flex: "none" }}
-                              title="Rename chat"
-                              aria-label="Rename chat"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setEditingChatId(item.id);
-                                setEditingChatTitle(item.title);
-                              }}
-                            >
-                              <Pencil size={12} />
-                            </button>
-                          ) : null}
-                          {onDeleteConversation && conversations.length > 1 ? (
-                            <button
-                              type="button"
-                              className="ln-btn ln-btn--ghost ln-btn--icon ln-btn--sm"
-                              style={{ width: 24, height: 24, flex: "none", color: "var(--ln-color-text-tertiary)" }}
-                              title="Delete chat"
-                              aria-label="Delete chat"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onDeleteConversation(item.id);
-                              }}
-                            >
-                              <Trash2 size={12} />
-                            </button>
-                          ) : null}
-                        </>
-                      )}
-                    </div>
+                      <Cpu size={15} />
+                      <span className="menu-item-text">
+                        <span className="menu-item-title">{option.label}</span>
+                        <span className="menu-item-desc">{option.meta}</span>
+                      </span>
+                      {active ? <Check size={15} className="menu-check" /> : null}
+                    </button>
                   );
-                })}
-                <div className="ln-menu-sep" />
-                <button
-                  type="button"
-                  className="ln-menu-item"
-                  data-testid="new-conversation-menu"
-                  onClick={() => {
-                    onNewConversation();
-                    setHistoryMenuOpen(false);
-                  }}
-                >
-                  <Plus size={15} />
-                  New conversation
-                </button>
-              </div>
-            ) : null}
-          </div>
-          <Tooltip label="New conversation">
-            <button
-              type="button"
-              className="ln-btn ln-btn--ghost ln-btn--icon ln-btn--sm"
-              aria-label="New conversation"
-              data-testid="new-conversation"
-              onClick={onNewConversation}
-            >
-              <Plus size={15} />
-            </button>
-          </Tooltip>
-        </div>
-      </div>
-
-      <div className="ai-context-card" data-testid="context-status">
-        <div className="ai-context-top">
-          <span
-            className="status-dot"
-            style={{
-              background: aiLoading
-                ? "#d97706"
-                : aiOnline
-                  ? "#16a34a"
-                  : "var(--ln-color-text-tertiary)",
-            }}
-          />
-          <span>
-            {aiLoading
-              ? "Loading local model…"
-              : aiOnline
-                ? "Model ready"
-                : "Local AI offline"}
-          </span>
-          {!aiOnline && onStartLmStudio ? (
-            <button
-              type="button"
-              className="ln-btn ln-btn--primary ln-btn--sm"
-              disabled={aiLoading}
-              style={{ height: 22, fontSize: 10, padding: "0 8px", marginLeft: "auto" }}
-              onClick={onStartLmStudio}
-            >
-              {aiLoading ? "Loading…" : "Load model"}
-            </button>
-          ) : aiOnline ? (
-            <span
-              className="ln-badge"
-              style={{
-                marginLeft: "auto",
-                background: "rgba(22, 163, 74, 0.14)",
-                color: "var(--ln-color-success-text)",
-                borderColor: "rgba(22, 163, 74, 0.45)",
-              }}
-            >
-              ● Ready
-            </span>
+                })
+              )}
+            </div>
           ) : null}
         </div>
-        <div className="ai-context-detail">
-          <FileText size={12} />
-          <span>
-            {activeDocTitle || "No active document"}
-          </span>
+
+        <div className="popover-wrap" style={{ minWidth: 0 }} ref={historyRef}>
+          <button
+            type="button"
+            className="ai-select-btn"
+            style={{ width: "100%" }}
+            aria-haspopup="menu"
+            aria-expanded={historyMenuOpen}
+            aria-label={`Conversation history: ${conversation?.title ?? "No conversation"}`}
+            data-testid="conversation-selector"
+            onClick={() => setHistoryMenuOpen((v) => !v)}
+          >
+            <History size={13} />
+            <span className="ai-select-label">{conversation?.title ?? "No chat"}</span>
+            <ChevronDown size={12} />
+          </button>
+          {historyMenuOpen ? (
+            <div
+              className="ln-menu popover popover-left popover-wide"
+              role="menu"
+              aria-label="Conversation history"
+            >
+              <div className="ln-menu-label">Conversation history</div>
+              {conversations.map((item) => {
+                const active = item.id === conversation?.id;
+                const isEditing = editingChatId === item.id;
+                return (
+                  <div
+                    key={item.id}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 4,
+                      padding: "2px 4px",
+                      borderRadius: "var(--ln-radius-sm)",
+                      background: active ? "var(--ln-color-surface-sunken)" : "transparent",
+                    }}
+                  >
+                    {isEditing ? (
+                      <form
+                        style={{ display: "flex", alignItems: "center", gap: 4, flex: 1, padding: "2px 4px" }}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const next = editingChatTitle.trim();
+                          if (next && onRenameConversation) onRenameConversation(item.id, next);
+                          setEditingChatId(null);
+                        }}
+                      >
+                        <input
+                          className="ln-input"
+                          style={{ height: 26, fontSize: 12, flex: 1, minWidth: 0 }}
+                          value={editingChatTitle}
+                          onChange={(e) => setEditingChatTitle(e.target.value)}
+                          autoFocus
+                          onKeyDown={(e) => {
+                            if (e.key === "Escape") setEditingChatId(null);
+                          }}
+                        />
+                        <button type="submit" className="ln-btn ln-btn--primary ln-btn--icon ln-btn--sm" style={{ width: 24, height: 24 }} aria-label="Save title">
+                          <Check size={12} />
+                        </button>
+                      </form>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={active}
+                          className="ln-menu-item"
+                          style={{ flex: 1, minWidth: 0, background: "transparent" }}
+                          data-testid={`conversation-${item.id}`}
+                          onClick={() => {
+                            onSelectConversation(item.id);
+                            setHistoryMenuOpen(false);
+                          }}
+                        >
+                          <History size={14} />
+                          <span className="menu-item-text">
+                            <span className="menu-item-title">{item.title}</span>
+                            <span className="menu-item-desc">{item.updatedLabel}</span>
+                          </span>
+                          {active ? <Check size={14} className="menu-check" /> : null}
+                        </button>
+                        {onRenameConversation ? (
+                          <button
+                            type="button"
+                            className="ln-btn ln-btn--ghost ln-btn--icon ln-btn--sm"
+                            style={{ width: 24, height: 24, flex: "none" }}
+                            title="Rename chat"
+                            aria-label="Rename chat"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingChatId(item.id);
+                              setEditingChatTitle(item.title);
+                            }}
+                          >
+                            <Pencil size={12} />
+                          </button>
+                        ) : null}
+                        {onDeleteConversation && conversations.length > 1 ? (
+                          <button
+                            type="button"
+                            className="ln-btn ln-btn--ghost ln-btn--icon ln-btn--sm"
+                            style={{ width: 24, height: 24, flex: "none", color: "var(--ln-color-text-tertiary)" }}
+                            title="Delete chat"
+                            aria-label="Delete chat"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteConversation(item.id);
+                            }}
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        ) : null}
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+              <div className="ln-menu-sep" />
+              <button
+                type="button"
+                className="ln-menu-item"
+                data-testid="new-conversation-menu"
+                onClick={() => {
+                  onNewConversation();
+                  setHistoryMenuOpen(false);
+                }}
+              >
+                <Plus size={15} />
+                New conversation
+              </button>
+            </div>
+          ) : null}
         </div>
+
+        <Tooltip label="New conversation">
+          <button
+            type="button"
+            className="ln-btn ln-btn--ghost ln-btn--icon ln-btn--sm"
+            style={{ width: 28, height: 28 }}
+            aria-label="New conversation"
+            data-testid="new-conversation"
+            onClick={onNewConversation}
+          >
+            <Plus size={15} />
+          </button>
+        </Tooltip>
       </div>
 
       <div className="ai-messages" ref={messagesRef} aria-label="Conversation messages">
@@ -470,9 +444,32 @@ export function AiPanel({
                 <span>{aiOnline ? "Local Assistant" : "Assistant"}</span>
                 {message.isPreview ? <span className="ln-badge">Sample</span> : null}
               </div>
-              <Card className="ai-msg-text" style={{ padding: "10px 12px", fontSize: 13.5, lineHeight: 1.6 }}>
+              <Card className="ai-msg-text" style={{ padding: 12, fontSize: 13, lineHeight: 1.6, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
                 <MarkdownPreview content={normalizeAiMarkdown(message.content)} />
               </Card>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
+                <button
+                  type="button"
+                  className="ln-btn ln-btn--ghost ln-btn--sm"
+                  style={{ height: 22, fontSize: 11, padding: "0 6px" }}
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(message.content);
+                    onToast?.("Copied response to clipboard.");
+                  }}
+                >
+                  <Copy size={11} /> Copy
+                </button>
+                {onInsertIntoNote && activeDocTitle ? (
+                  <button
+                    type="button"
+                    className="ln-btn ln-btn--ghost ln-btn--sm"
+                    style={{ height: 22, fontSize: 11, padding: "0 6px" }}
+                    onClick={() => onInsertIntoNote(message.content)}
+                  >
+                    <Plus size={11} /> Insert into note
+                  </button>
+                ) : null}
+              </div>
               {message.undoEdit && onUndoAiEdit ? (
                 <div style={{ marginTop: 6 }}>
                   <button
@@ -512,6 +509,22 @@ export function AiPanel({
       </div>
 
       <div className="ai-suggestions">
+        <div
+          data-testid="context-status"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            fontSize: 11.5,
+            color: "var(--ln-color-text-tertiary)",
+            marginBottom: 6,
+          }}
+        >
+          <FileText size={12} style={{ flex: "none" }} />
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            Context: {activeDocTitle || "No active note"}
+          </span>
+        </div>
         <div className="ai-suggest-label">Suggested actions</div>
         <div className="ai-suggest-list">
           {QUICK_PROMPTS.map((action) => (
@@ -550,7 +563,7 @@ export function AiPanel({
                 type="button"
                 className="ln-btn ln-btn--secondary ln-btn--sm"
                 aria-label="Stop generating"
-                style={{ gap: 4, height: 26, color: "#dc2626", borderColor: "rgba(220, 38, 38, 0.4)" }}
+                style={{ gap: 4, height: 26, color: "var(--ln-color-danger-text)", borderColor: "var(--ln-color-danger-border, rgba(220, 38, 38, 0.4))" }}
                 onClick={onStopGeneration}
               >
                 <Square size={11} fill="currentColor" />
