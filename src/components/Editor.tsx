@@ -895,7 +895,7 @@ export function Editor({
                     className="md-textarea"
                     aria-label="Markdown editor"
                     data-testid="markdown-editor"
-                    spellCheck={false}
+                    spellCheck={true}
                     value={activeDoc.content}
                     placeholder="Start writing in Markdown… (use [[Note Title]] to link notes)"
                     onChange={(event) => {

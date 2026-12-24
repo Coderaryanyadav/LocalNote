@@ -3,7 +3,9 @@ pub mod context_engine;
 pub mod db;
 pub mod error;
 pub mod fs_ops;
+pub mod goals;
 pub mod importer;
+pub mod monitoring;
 pub mod obsidian_compat;
 pub mod productivity;
 pub mod search_graph;
@@ -19,7 +21,13 @@ pub use context_engine::{
 };
 pub use db::{Database, DocumentMeta, Folder, Project, Workspace};
 pub use error::{AppError, AppResult, ErrorPayload};
+pub use goals::{compute_recovery_count, migrate_goals, CartBreakdown, GoalMonitorStats};
 pub use importer::{import_markdown_folder, ImportReport};
+pub use monitoring::{
+    classes_needed_for_threshold, is_blocked_sheet, is_sensitive_column, migrate_monitoring,
+    AttendanceSummary, BackupMatrixRecord, DailyTimeLogRecord, LabMachineRecord, TrackItemRecord,
+    TrackRecord, TroubleshootingRecord,
+};
 pub use obsidian_compat::{ensure_obsidian_layout, read_obsidian_app_config, set_attachment_folder};
 pub use productivity::{
     create_event, create_task, delete_task, list_events, list_tasks, migrate_productivity,

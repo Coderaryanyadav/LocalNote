@@ -496,7 +496,7 @@ export function DocumentViewer({
     const host = docxHostRef.current;
     host.innerHTML = "";
     const activeBytes = docxBytes ?? new Uint8Array(doc.bytes);
-    renderDocxAsync(activeBytes.buffer.slice(0), host, undefined, {
+    renderDocxAsync(activeBytes.slice().buffer, host, undefined, {
       className: "ln-docx",
       inWrapper: true,
       breakPages: true,

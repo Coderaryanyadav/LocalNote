@@ -58,24 +58,24 @@
   --ln-space-12: 48px;
   --ln-space-16: 64px;
 
-  /* ---------- Radii (compact; avoid pill-shaped cards) ---------- */
-  --ln-radius-xs: 3px;
-  --ln-radius-sm: 4px;
-  --ln-radius-md: 6px;
-  --ln-radius-lg: 8px;
-  --ln-radius-xl: 12px;
+  /* ---------- Radii (Apple Native 10-14px scale) ---------- */
+  --ln-radius-xs: 4px;
+  --ln-radius-sm: 6px;
+  --ln-radius-md: 10px;
+  --ln-radius-lg: 12px;
+  --ln-radius-xl: 16px;
   --ln-radius-full: 999px;
 
   /* ---------- Layout metrics ---------- */
-  --ln-rail-width: clamp(54px, 4vw, 64px);
+  --ln-rail-width: 88px;
   --ln-sidebar-width: clamp(276px, 21vw, 340px);
   --ln-right-panel-width: clamp(360px, 26vw, 460px);
-  --ln-topbar-height: clamp(48px, 3.6vw, 54px);
-  --ln-tabbar-height: 42px;
+  --ln-topbar-height: clamp(50px, 3.8vw, 56px);
+  --ln-tabbar-height: 44px;
   --ln-statusbar-height: 30px;
-  --ln-control-sm: 32px;
-  --ln-control-md: 38px;
-  --ln-control-lg: 44px;
+  --ln-control-sm: 36px;
+  --ln-control-md: 44px;
+  --ln-control-lg: 48px;
   --ln-icon-sm: 14px;
   --ln-icon-md: 16px;
   --ln-icon-lg: 20px;

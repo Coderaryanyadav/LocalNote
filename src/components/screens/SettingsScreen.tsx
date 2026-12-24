@@ -27,6 +27,20 @@ export function SettingsScreen({
   const [section, setSection] = useState<"appearance" | "privacy" | "storage">("appearance");
   const [vaultName, setVaultName] = useState("");
   const [vaultPath, setVaultPath] = useState("");
+  const [uiScale, setUiScale] = useState<string>(() => localStorage.getItem("ln:ui-scale") ?? "1");
+  const [strictFolderAi, setStrictFolderAi] = useState<boolean>(
+    () => localStorage.getItem("ln:ai-folder-only") !== "false",
+  );
+
+  function applyScale(val: string) {
+    setUiScale(val);
+    localStorage.setItem("ln:ui-scale", val);
+    // Clear legacy CSS zoom (breaks 100vh/100vw viewport math in WKWebView).
+    (document.documentElement.style as CSSStyleDeclaration & { zoom?: string }).zoom = "";
+    const pct = val === "1.2" ? "112%" : val === "1.1" ? "106%" : "100%";
+    document.documentElement.style.fontSize = pct;
+    onToast(`Interface text size set to ${pct}.`);
+  }
 
   return (
     <div className="screen-scroll">
@@ -51,6 +65,8 @@ export function SettingsScreen({
                 <button
                   key={key}
                   type="button"
+                  role="tab"
+                  aria-selected={section === key}
                   className={`ln-tab${section === key ? " is-active" : ""}`}
                   onClick={() => setSection(key)}
                 >
@@ -60,16 +76,79 @@ export function SettingsScreen({
             </div>
 
             {section === "appearance" ? (
-              <section className="ln-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <div>
-                  <h2 className="ln-card-title">Color theme</h2>
-                  <p className="ln-card-desc">Current theme: {theme === "light" ? "Ink & Paper (Light)" : "Ink & Paper (Dark)"}</p>
-                </div>
-                <button type="button" className="ln-btn ln-btn--secondary" onClick={onToggleTheme}>
-                  {theme === "light" ? <Moon size={14} /> : <Sun size={14} />}
-                  <span>Switch to {theme === "light" ? "dark" : "light"}</span>
-                </button>
-              </section>
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                <section className="ln-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div>
+                    <h2 className="ln-card-title">Color theme</h2>
+                    <p className="ln-card-desc">Current theme: {theme === "light" ? "Ink & Paper (Light)" : "Ink & Paper (Dark)"}</p>
+                  </div>
+                  <button type="button" className="ln-btn ln-btn--secondary" onClick={onToggleTheme}>
+                    {theme === "light" ? <Moon size={14} /> : <Sun size={14} />}
+                    <span>Switch to {theme === "light" ? "dark" : "light"}</span>
+                  </button>
+                </section>
+
+                <section className="ln-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                  <div>
+                    <h2 className="ln-card-title">Interface scale</h2>
+                    <p className="ln-card-desc">Make all text, buttons, and panels bigger across the whole app.</p>
+                  </div>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    {[
+                      { label: "100%", value: "1" },
+                      { label: "110%", value: "1.1" },
+                      { label: "120%", value: "1.2" },
+                    ].map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        className={`ln-btn ln-btn--sm ${uiScale === opt.value ? "ln-btn--primary" : "ln-btn--secondary"}`}
+                        onClick={() => applyScale(opt.value)}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="ln-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                  <div>
+                    <h2 className="ln-card-title">AI folder isolation</h2>
+                    <p className="ln-card-desc">Restrict AI answers strictly to notes inside the currently open folder.</p>
+                  </div>
+                  <button
+                    type="button"
+                    className={`ln-btn ln-btn--sm ${strictFolderAi ? "ln-btn--primary" : "ln-btn--secondary"}`}
+                    onClick={() => {
+                      const next = !strictFolderAi;
+                      setStrictFolderAi(next);
+                      localStorage.setItem("ln:ai-folder-only", String(next));
+                      onToast(next ? "AI locked to active folder only." : "AI can search across vault.");
+                    }}
+                  >
+                    {strictFolderAi ? "On (Recommended)" : "Off"}
+                  </button>
+                </section>
+
+                <section className="ln-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                  <div>
+                    <h2 className="ln-card-title">Reset workspace layout</h2>
+                    <p className="ln-card-desc">Clear saved split-pane widths and restore clean default proportions.</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="ln-btn ln-btn--secondary ln-btn--sm"
+                    onClick={() => {
+                      Object.keys(localStorage)
+                        .filter((k) => k.startsWith("ln:split:") || k.startsWith("ln:study:"))
+                        .forEach((k) => localStorage.removeItem(k));
+                      onToast("Layout preferences reset. Refresh or switch views to apply.");
+                    }}
+                  >
+                    Reset layout
+                  </button>
+                </section>
+              </div>
             ) : null}
 
             {section === "privacy" ? (

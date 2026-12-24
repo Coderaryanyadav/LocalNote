@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
-import { AiPanel } from "./components/AiPanel";
+const AiPanel = lazy(() => import("./components/AiPanel").then((m) => ({ default: m.AiPanel })));
 import { Editor } from "./components/Editor";
 import { Explorer } from "./components/Explorer";
 import { Rail, type AppView } from "./components/Rail";
@@ -8,9 +8,22 @@ import { ResizeHandle } from "./components/ResizeHandle";
 import { StatusBar } from "./components/StatusBar";
 import { LAYOUT_PRESETS, TopBar, type LayoutPreset } from "./components/TopBar";
 import { VaultLauncher } from "./components/VaultLauncher";
+import type { DraftBlock } from "./components/screens/PlannerScreen";
+const PlannerScreen = lazy(() =>
+  import("./components/screens/PlannerScreen").then((m) => ({ default: m.PlannerScreen })),
+);
+import { MonitorScreen } from "./features/monitoring/MonitorScreen";
+import { LabSystemsScreen } from "./features/monitoring/LabSystemsScreen";
+import { GoalsScreen } from "./features/goals/GoalsScreen";
+import { isAiPlannedTask } from "./lib/studyPlanner";
+function domainToTaskCategory(domain: string) {
+  if (domain === "study" || domain === "flashcards") return "research" as const;
+  if (domain === "project") return "document_prep" as const;
+  return "follow_up" as const;
+}
 import { AILabScreen } from "./components/screens/AILabScreen";
 import { ContextInspectorScreen } from "./components/screens/ContextInspectorScreen";
-import { computeNextFsrs, FlashcardsScreen, isCardDue, type FsrsRating } from "./components/screens/FlashcardsScreen";
+import { isCardDue } from "./components/screens/FlashcardsScreen";
 import { HomeScreen } from "./components/screens/HomeScreen";
 import { SemanticSearchModal } from "./components/screens/SemanticSearchModal";
 import { SettingsScreen } from "./components/screens/SettingsScreen";
@@ -49,6 +62,10 @@ const VIEW_LABELS: Record<AppView, string> = {
   "ai-lab": "AI Lab & Models",
   flashcards: "Flashcards & FSRS",
   "study-workspace": "Study Workspace",
+  planner: "AI Routine Planner",
+  monitor: "LTM Monitor",
+  lab: "Lab & Systems",
+  goals: "Goals (LTM & CART)",
   "version-history": "Version History & Diff",
   "context-inspector": "Context Inspector",
   settings: "Settings & Privacy",
@@ -169,22 +186,6 @@ export default function App() {
       };
       persistFlashcards([card, ...flashcards]);
       showToast("Flashcard added to FSRS queue.");
-    },
-    [flashcards, persistFlashcards], // eslint-disable-line react-hooks/exhaustive-deps
-  );
-
-  const rateFlashcard = useCallback(
-    (cardId: string, rating: FsrsRating) => {
-      const next = flashcards.map((c) => (c.id === cardId ? computeNextFsrs(c, rating) : c));
-      persistFlashcards(next);
-    },
-    [flashcards, persistFlashcards],
-  );
-
-  const deleteFlashcard = useCallback(
-    (cardId: string) => {
-      persistFlashcards(flashcards.filter((c) => c.id !== cardId));
-      showToast("Flashcard deleted.");
     },
     [flashcards, persistFlashcards], // eslint-disable-line react-hooks/exhaustive-deps
   );
@@ -742,8 +743,8 @@ export default function App() {
       "1": "home",
       "2": "workspace",
       "3": "study-workspace",
-      "4": "flashcards",
-      "5": "tasks",
+      "4": "tasks",
+      "5": "goals",
       ",": "settings",
     };
     function onKey(e: KeyboardEvent) {
@@ -912,6 +913,60 @@ export default function App() {
     showToast,
   );
 
+  const toggleTaskWithGoalSync = useCallback(
+    (id: string) => {
+      const target = tasks.find((t) => t.id === id);
+      toggleTask(id);
+      if (!target || !isDesktopRuntime() || !workspaceId) return;
+      const goalTag = (target.attachments ?? []).find((a) => a.startsWith("goal:"));
+      if (!goalTag) return;
+      const goalTitle = goalTag.slice("goal:".length).trim();
+      const prefix = `${goalTitle}: `;
+      const topicTitle = target.title.startsWith(prefix)
+        ? target.title.slice(prefix.length).trim()
+        : target.title.trim();
+      const nextDone = !target.done;
+      backend
+        .getSetting(`goals_data:${workspaceId}`)
+        .then((raw) => {
+          if (!raw) return;
+          const parsed = JSON.parse(raw) as {
+            title: string;
+            items: { title: string; status: string; cartConcept: boolean; cartAnswer: boolean; cartRevision: boolean; cartTest: boolean }[];
+            logs?: { id: string; logDate: string; subLabel: string; status: string; actualHours: number }[];
+          }[];
+          const updated = parsed.map((g) => {
+            if (g.title !== goalTitle) return g;
+            const items = g.items.map((it) =>
+              it.title.trim().toLowerCase() !== topicTitle.toLowerCase()
+                ? it
+                : {
+                    ...it,
+                    status: nextDone ? "completed" : "not_started",
+                    ...(nextDone ? { cartConcept: true, cartAnswer: true, cartRevision: true, cartTest: true } : {}),
+                  },
+            );
+            const logs = nextDone
+              ? [
+                  {
+                    id: `gl-sync-${Date.now()}`,
+                    logDate: new Date().toISOString().slice(0, 10),
+                    subLabel: topicTitle,
+                    status: "done",
+                    actualHours: 1,
+                  },
+                  ...(g.logs ?? []),
+                ]
+              : (g.logs ?? []);
+            return { ...g, items, logs };
+          });
+          return backend.setSetting(`goals_data:${workspaceId}`, JSON.stringify(updated));
+        })
+        .catch(() => {});
+    },
+    [tasks, toggleTask, workspaceId],
+  );
+
   function togglePrivacy(docId: string) {
     const target = docs.find((d) => d.id === docId);
     if (!target) return;
@@ -977,6 +1032,9 @@ export default function App() {
 
   function selectModel(id: string) {
     setSelectedModelId(id);
+    if (isDesktopRuntime()) {
+      backend.setSetting("ai_model", id).catch(() => {});
+    }
     showToast(`Active local model: ${id}`);
   }
 
@@ -1041,7 +1099,7 @@ export default function App() {
         }),
       );
 
-      // Smart cross-vault retrieval: rank non-private notes by keyword overlap + active doc priority.
+      // Strict same-folder retrieval: only include non-private notes from the active document's folder.
       const terms = Array.from(
         new Set(
           text
@@ -1050,7 +1108,13 @@ export default function App() {
             .filter((w) => w.length >= 3),
         ),
       );
-      const authorizedDocs = docs.filter((d) => !d.isPrivate && contextOverrides[d.id] !== false);
+      const activeFolderId = activeDoc?.folderId ?? null;
+      const authorizedDocs = docs.filter(
+        (d) =>
+          !d.isPrivate &&
+          contextOverrides[d.id] !== false &&
+          (activeDoc ? (d.folderId ?? null) === activeFolderId : true),
+      );
       const ranked = authorizedDocs
         .map((d) => {
           const hay = `${d.title} ${d.content}`.toLowerCase();
@@ -1109,11 +1173,12 @@ export default function App() {
                   role: "system",
                   content:
                     `You are LocalNote's offline local assistant with permission to edit the active shared note when the user asks you to add, write, update, organize, or remove content.\n` +
+                    `- Answer strictly from the active folder's authorized context below. Do not pull facts from other folders or previous topics.\n` +
                     `- To ADD text at the end: <note_append>...</note_append>\n` +
                     `- For a SMALL targeted edit (preferred for long notes): <note_find_replace><find>exact text</find><replace>new text</replace></note_find_replace>\n` +
                     `- To REWRITE the whole note: <note_replace>...</note_replace>\n` +
                     `- Never emit edit tags unless the user asks to change their note.\n\n` +
-                    `Authorized workspace context:\n${contextBlock}`,
+                    `Authorized folder context:\n${contextBlock}`,
                 },
                 ...historyTurns,
                 { role: "user", content: text },
@@ -1325,35 +1390,181 @@ export default function App() {
 
             {activeView === "home" ? (
               <HomeScreen
+                workspaceId={workspaceId}
                 docs={docs}
                 folders={folders}
                 tasks={tasks}
                 flashcardDueCount={flashcardDueCount}
-                onToggleTask={toggleTask}
+                onToggleTask={toggleTaskWithGoalSync}
                 onAddTask={addTask}
                 onOpenDoc={openDoc}
                 onCreateDoc={createDoc}
                 onNavigate={navigate}
                 onOpenSearch={() => setSearchOpen(true)}
+                onOpenPlanner={() => setActiveView("planner")}
               />
             ) : null}
 
-            {activeView === "tasks" ? (
-              <TasksCalendarScreen
-                workspaceId={workspaceId}
-                tasks={tasks}
-                events={events}
-                projects={projects}
-                docs={docs}
-                onToggleTask={toggleTask}
-                onAddTask={addTask}
-                onUpdateTask={updateTask}
-                onDeleteTask={deleteTask}
-                onOpenDoc={openDoc}
-                onOpenCase={() => {
-                  setActiveView("workspace");
-                }}
-              />
+            {activeView === "tasks" || activeView === "planner" ? (
+              <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
+                <div className="view-subnav" role="tablist" aria-label="Calendar and planner sections">
+                  <div className="ln-tabs">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeView === "tasks"}
+                      className={`ln-tab${activeView === "tasks" ? " is-active" : ""}`}
+                      onClick={() => setActiveView("tasks")}
+                    >
+                      Tasks &amp; Calendar
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeView === "planner"}
+                      className={`ln-tab${activeView === "planner" ? " is-active" : ""}`}
+                      onClick={() => setActiveView("planner")}
+                    >
+                      AI Planner
+                    </button>
+                  </div>
+                </div>
+                {activeView === "tasks" ? (
+                  <TasksCalendarScreen
+                    workspaceId={workspaceId}
+                    tasks={tasks}
+                    events={events}
+                    projects={projects}
+                    docs={docs}
+                    onToggleTask={toggleTaskWithGoalSync}
+                    onAddTask={addTask}
+                    onUpdateTask={updateTask}
+                    onDeleteTask={deleteTask}
+                    onOpenDoc={openDoc}
+                    onOpenCase={() => {
+                      setActiveView("workspace");
+                    }}
+                    onOpenPlanner={() => setActiveView("planner")}
+                  />
+                ) : (
+                  <Suspense fallback={<div style={{ padding: 24, fontSize: 13 }}>Loading AI Planner…</div>}>
+                    <PlannerScreen
+                    workspaceId={workspaceId}
+                    folders={folders}
+                    docs={docs}
+                    tasks={tasks}
+                    flashcardDueCount={flashcardDueCount}
+                    selectedModelId={selectedModelId}
+                    onOpenAiLab={() => setActiveView("ai-lab")}
+                    onToast={showToast}
+                    onApplyBlocks={(blocks: DraftBlock[], replaceExisting: boolean) => {
+                      const planId = `plan-${Date.now()}`;
+                      if (replaceExisting) {
+                        tasks
+                          .filter((t) => !t.done && isAiPlannedTask(t))
+                          .forEach((t) => deleteTask(t.id));
+                      }
+                      blocks.forEach((b) => {
+                        addTask({
+                          title: b.title,
+                          description: b.notes,
+                          group: "today",
+                          priority: b.priority,
+                          dueLabel: b.dueDate,
+                          dueDate: b.dueDate,
+                          startTime: b.startTime,
+                          endTime: b.endTime,
+                          allDay: false,
+                          category: domainToTaskCategory(b.domain),
+                          status: "todo",
+                          done: false,
+                          docId: b.linkedDocId,
+                          attachments: [
+                            `ai-plan:${planId}`,
+                            `domain:${b.domain}`,
+                            ...(b.subjectFolderId ? [`subject:${b.subjectFolderId}`] : []),
+                          ],
+                        });
+                      });
+                    }}
+                  />
+                  </Suspense>
+                )}
+              </div>
+            ) : null}
+
+            {activeView === "goals" || activeView === "monitor" || activeView === "lab" ? (
+              <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
+                <div className="view-subnav" role="tablist" aria-label="Goals and monitoring sections">
+                  <div className="ln-tabs">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeView === "goals"}
+                      className={`ln-tab${activeView === "goals" ? " is-active" : ""}`}
+                      onClick={() => setActiveView("goals")}
+                    >
+                      Goals (LTM &amp; CART)
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeView === "monitor"}
+                      className={`ln-tab${activeView === "monitor" ? " is-active" : ""}`}
+                      onClick={() => setActiveView("monitor")}
+                    >
+                      Attendance &amp; Time
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeView === "lab"}
+                      className={`ln-tab${activeView === "lab" ? " is-active" : ""}`}
+                      onClick={() => setActiveView("lab")}
+                    >
+                      Lab &amp; Systems
+                    </button>
+                  </div>
+                </div>
+                {activeView === "goals" ? (
+                  <GoalsScreen
+                    workspaceId={workspaceId}
+                    selectedModelId={selectedModelId}
+                    onScheduleTasks={(scheduled) => {
+                      scheduled.forEach((t) => addTask(t));
+                    }}
+                    onDeleteGoalTasks={(goalTitle) => {
+                      const tag = `goal:${goalTitle}`;
+                      tasks
+                        .filter((t) => (t.attachments ?? []).includes(tag))
+                        .forEach((t) => deleteTask(t.id));
+                    }}
+                    onCreateGoalFolders={(goalFolder, subFolders) => {
+                      if (!isDesktopRuntime()) return;
+                      const safeGoal = goalFolder.replace(/[/\\:*?"<>|]/g, "-").trim() || "Goal";
+                      const goalFolderId = `fld-${Date.now()}-${safeGoal.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 24)}`;
+                      backend
+                        .createFolder(goalFolderId, workspaceId, null, safeGoal)
+                        .then(() => {
+                          subFolders.forEach((sub, idx) => {
+                            const safeSub = sub.replace(/[/\\:*?"<>|]/g, "-").trim();
+                            if (!safeSub) return;
+                            const subId = `fld-${Date.now()}-${idx}-${safeSub.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 20)}`;
+                            backend
+                              .createFolder(subId, workspaceId, goalFolderId, safeSub)
+                              .catch(() => {});
+                          });
+                        })
+                        .catch(() => {});
+                    }}
+                    onToast={showToast}
+                  />
+                ) : activeView === "monitor" ? (
+                  <MonitorScreen workspaceId={workspaceId} onToast={showToast} />
+                ) : (
+                  <LabSystemsScreen workspaceId={workspaceId} onToast={showToast} />
+                )}
+              </div>
             ) : null}
 
             {activeView === "settings" || activeView === "ai-lab" || activeView === "context-inspector" ? (
@@ -1444,52 +1655,18 @@ export default function App() {
             ) : null}
 
             {activeView === "study-workspace" || activeView === "flashcards" ? (
-              <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
-                <div className="view-subnav" role="tablist" aria-label="Study mode">
-                  <div className="ln-tabs">
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeView === "study-workspace"}
-                      className={`ln-tab${activeView === "study-workspace" ? " is-active" : ""}`}
-                      onClick={() => setActiveView("study-workspace")}
-                    >
-                      Study
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeView === "flashcards"}
-                      className={`ln-tab${activeView === "flashcards" ? " is-active" : ""}`}
-                      onClick={() => setActiveView("flashcards")}
-                    >
-                      Flashcards
-                    </button>
-                  </div>
-                </div>
-                {activeView === "study-workspace" ? (
-                  <StudyWorkspaceScreen
-                    workspaceId={workspaceId}
-                    folders={folders}
-                    docs={docs}
-                    doc={activeDoc}
-                    highlights={[]}
-                    onOpenFlashcards={() => setActiveView("flashcards")}
-                    onOpenDoc={openDoc}
-                    onChangeDoc={changeDoc}
-                    onCreateFlashcard={addFlashcard}
-                    onToast={showToast}
-                  />
-                ) : (
-                  <FlashcardsScreen
-                    cards={flashcards}
-                    onRateCard={rateFlashcard}
-                    onAddCard={addFlashcard}
-                    onDeleteCard={deleteFlashcard}
-                    onOpenDoc={openDoc}
-                  />
-                )}
-              </div>
+              <StudyWorkspaceScreen
+                workspaceId={workspaceId}
+                folders={folders}
+                docs={docs}
+                doc={activeDoc}
+                highlights={[]}
+                onOpenFlashcards={() => {}}
+                onOpenDoc={openDoc}
+                onChangeDoc={changeDoc}
+                onCreateFlashcard={addFlashcard}
+                onToast={showToast}
+              />
             ) : null}
 
             {(activeView === "workspace" || activeView === "graph" || activeView === "version-history") && aiOpen ? (
@@ -1500,6 +1677,7 @@ export default function App() {
                   onResize={handleResizeAi}
                   onReset={() => setAiWidth(372)}
                 />
+                <Suspense fallback={null}>
                 <AiPanel
                   width={aiWidth}
                   models={liveModels.filter((m) => !m.id.toLowerCase().includes("embedding"))}
@@ -1509,6 +1687,21 @@ export default function App() {
                   activeConversationId={activeConversationId}
                   onSelectConversation={setActiveConversationId}
                   onNewConversation={newConversation}
+                  onRenameConversation={(id, title) =>
+                    setConversations((prev) =>
+                      prev.map((c) => (c.id === id ? { ...c, title } : c)),
+                    )
+                  }
+                  onDeleteConversation={(id) => {
+                    setConversations((prev) => {
+                      const next = prev.filter((c) => c.id !== id);
+                      if (activeConversationId === id && next.length > 0) {
+                        setActiveConversationId(next[0].id);
+                      }
+                      return next;
+                    });
+                    showToast("Conversation deleted.");
+                  }}
                   onSendMessage={sendMessage}
                   activeDocTitle={activeDoc?.title ?? ""}
                   aiOnline={aiOnline}
@@ -1543,6 +1736,7 @@ export default function App() {
                   onClose={() => setAiOpen(false)}
                   onToast={showToast}
                 />
+                </Suspense>
               </>
             ) : null}
           </div>

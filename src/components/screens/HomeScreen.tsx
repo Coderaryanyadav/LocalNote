@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
+  Activity,
   ArrowRight,
   BookOpen,
+  CalendarCheck,
   CheckCircle2,
   Circle,
   FilePlus,
@@ -9,13 +11,18 @@ import {
   Lock,
   Plus,
   Search,
+  Server,
+  SlidersHorizontal,
   Star,
+  Target,
 } from "lucide-react";
 import type { Doc, Folder } from "../../types/models";
 import type { TaskItem } from "../../types/screens";
+import { backend, isDesktopRuntime } from "../../lib/backend";
 import { formatDocTitle } from "../../lib/format";
 
 interface HomeScreenProps {
+  workspaceId?: string;
   docs: Doc[];
   folders?: Folder[];
   tasks: TaskItem[];
@@ -26,6 +33,7 @@ interface HomeScreenProps {
   onCreateDoc: () => void;
   onNavigate: (view: string) => void;
   onOpenSearch: () => void;
+  onOpenPlanner?: () => void;
 }
 
 function toLocalIso(date: Date): string {
@@ -60,6 +68,7 @@ function countWords(text: string): number {
 }
 
 export function HomeScreen({
+  workspaceId = "",
   docs,
   folders = [],
   tasks,
@@ -70,9 +79,126 @@ export function HomeScreen({
   onCreateDoc,
   onNavigate,
   onOpenSearch,
+  onOpenPlanner,
 }: HomeScreenProps) {
   const [now, setNow] = useState(() => new Date());
   const [quickTask, setQuickTask] = useState("");
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const prefsKey = `ln:home:prefs:${workspaceId || "default"}`;
+  const [visibleSections, setVisibleSections] = useState<Record<string, boolean>>(() => {
+    try {
+      const saved = localStorage.getItem(prefsKey);
+      if (saved) return JSON.parse(saved) as Record<string, boolean>;
+    } catch {
+      // ignore storage errors
+    }
+    return { weekStrip: true, focusRow: true, glance: true, recentNotes: true, knowledge: true };
+  });
+
+  function toggleSection(key: string) {
+    setVisibleSections((prev) => {
+      const next = { ...prev, [key]: prev[key] === false };
+      try {
+        localStorage.setItem(prefsKey, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }
+
+  function resetSections() {
+    const defaults = { weekStrip: true, focusRow: true, glance: true, recentNotes: true, knowledge: true };
+    setVisibleSections(defaults);
+    try {
+      localStorage.setItem(prefsKey, JSON.stringify(defaults));
+    } catch {
+      // ignore
+    }
+  }
+  const [goalAlerts, setGoalAlerts] = useState<{ id: string; title: string; pct: number }[]>([]);
+  const [overview, setOverview] = useState({
+    goalsCount: 0,
+    goalsAvgPct: 0,
+    attCount: 0,
+    attBelowCount: 0,
+    attLowestPct: 100,
+    vmCount: 0,
+    errCount: 0,
+  });
+
+  useEffect(() => {
+    if (!isDesktopRuntime() || !workspaceId) return;
+    let cancelled = false;
+    Promise.all([
+      backend.getSetting(`goals_data:${workspaceId}`).catch(() => null),
+      backend.getSetting(`monitor_attendance:${workspaceId}`).catch(() => null),
+      backend.getSetting(`lab_vms:${workspaceId}`).catch(() => null),
+      backend.getSetting(`lab_errors:${workspaceId}`).catch(() => null),
+    ]).then(([rawGoals, rawAtt, rawVms, rawErrs]) => {
+      if (cancelled) return;
+      const goals = rawGoals
+        ? (JSON.parse(rawGoals) as {
+            id: string;
+            title: string;
+            minConsistencyPct: number;
+            items?: { status: string }[];
+            logs?: { status: string }[];
+          }[])
+        : [];
+      const safeGoals = Array.isArray(goals) ? goals : [];
+      const alerts = safeGoals
+        .map((g) => {
+          const logs = g.logs ?? [];
+          const done = logs.filter((l) => l.status === "done").length;
+          const missed = logs.filter((l) => l.status === "missed").length;
+          const total = done + missed;
+          const pct = total > 0 ? Math.round((done / total) * 100) : 100;
+          return { id: g.id, title: g.title, pct, min: g.minConsistencyPct ?? 75, total };
+        })
+        .filter((a) => a.total > 0 && a.pct < a.min)
+        .map(({ id, title, pct }) => ({ id, title, pct }));
+      const goalsAvgPct = safeGoals.length
+        ? Math.round(
+            safeGoals.reduce((sum, g) => {
+              const items = g.items ?? [];
+              const done = items.filter((i) => i.status === "completed").length;
+              return sum + (items.length > 0 ? (done / items.length) * 100 : 0);
+            }, 0) / safeGoals.length,
+          )
+        : 0;
+
+      const att = rawAtt
+        ? (JSON.parse(rawAtt) as { present: number; absent: number; minThreshold?: number }[])
+        : [];
+      const safeAtt = Array.isArray(att) ? att : [];
+      let attBelowCount = 0;
+      let attLowestPct = 100;
+      for (const s of safeAtt) {
+        const total = (s.present || 0) + (s.absent || 0);
+        const pct = total > 0 ? Math.round((s.present / total) * 100) : 100;
+        if (pct < (s.minThreshold ?? 75) && total > 0) attBelowCount++;
+        if (total > 0 && pct < attLowestPct) attLowestPct = pct;
+      }
+
+      const vms = rawVms ? (JSON.parse(rawVms) as unknown[]) : [];
+      const errs = rawErrs ? (JSON.parse(rawErrs) as unknown[]) : [];
+
+      setGoalAlerts(alerts);
+      setOverview({
+        goalsCount: safeGoals.length,
+        goalsAvgPct,
+        attCount: safeAtt.length,
+        attBelowCount,
+        attLowestPct,
+        vmCount: Array.isArray(vms) ? vms.length : 0,
+        errCount: Array.isArray(errs) ? errs.length : 0,
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceId]);
 
   // Refresh greeting & date automatically if the app stays open past midnight.
   useEffect(() => {
@@ -184,7 +310,58 @@ export function HomeScreen({
               </h1>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, position: "relative" }}>
+              <button
+                type="button"
+                className="ln-btn ln-btn--ghost ln-btn--sm"
+                aria-expanded={customizeOpen}
+                onClick={() => setCustomizeOpen((v) => !v)}
+              >
+                <SlidersHorizontal size={13} />
+                <span>Customize</span>
+              </button>
+              {customizeOpen ? (
+                <div
+                  className="ln-card"
+                  style={{
+                    position: "absolute",
+                    top: "calc(100% + 6px)",
+                    right: 0,
+                    zIndex: 50,
+                    width: 220,
+                    padding: 12,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8,
+                    boxShadow: "0 10px 30px rgba(0,0,0,0.12)",
+                  }}
+                >
+                  <div className="ln-stat-label" style={{ textTransform: "uppercase", letterSpacing: "0.04em", fontSize: 10.5 }}>
+                    Dashboard Sections
+                  </div>
+                  {[
+                    { key: "weekStrip", label: "7-Day Strip" },
+                    { key: "focusRow", label: "Today's Focus" },
+                    { key: "glance", label: "At a Glance" },
+                    { key: "recentNotes", label: "Recent Notes" },
+                    { key: "knowledge", label: "Knowledge Activity" },
+                  ].map((item) => (
+                    <label key={item.key} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, cursor: "pointer" }}>
+                      <input
+                        type="checkbox"
+                        checked={visibleSections[item.key] !== false}
+                        onChange={() => toggleSection(item.key)}
+                      />
+                      {item.label}
+                    </label>
+                  ))}
+                  <div style={{ borderTop: "1px solid var(--ln-color-border-subtle)", paddingTop: 6 }}>
+                    <button type="button" className="ln-btn ln-btn--ghost ln-btn--sm" style={{ width: "100%", height: 26, fontSize: 11.5 }} onClick={resetSections}>
+                      Reset to default
+                    </button>
+                  </div>
+                </div>
+              ) : null}
               <button
                 type="button"
                 className="ln-btn ln-btn--secondary ln-btn--sm"
@@ -194,6 +371,16 @@ export function HomeScreen({
                 <span>Search</span>
                 <kbd className="ln-kbd" style={{ marginLeft: 4 }}>⌘K</kbd>
               </button>
+              {onOpenPlanner ? (
+                <button
+                  type="button"
+                  className="ln-btn ln-btn--secondary ln-btn--sm"
+                  onClick={onOpenPlanner}
+                >
+                  <Plus size={13} />
+                  <span>Plan with AI</span>
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="ln-btn ln-btn--primary ln-btn--sm"
@@ -234,19 +421,11 @@ export function HomeScreen({
                 padding: 0,
                 cursor: "pointer",
                 font: "inherit",
-                color: stats.overdue.length > 0 ? "var(--ln-color-danger-text, #dc2626)" : "inherit",
+                color: stats.overdue.length > 0 ? "var(--ln-color-danger-text)" : "inherit",
                 fontWeight: stats.overdue.length > 0 ? 600 : 400,
               }}
             >
               {stats.overdue.length} overdue
-            </button>
-            <span aria-hidden="true" style={{ opacity: 0.35 }}>·</span>
-            <button
-              type="button"
-              onClick={() => onNavigate("flashcards")}
-              style={{ background: "none", border: 0, padding: 0, cursor: "pointer", color: "inherit", font: "inherit" }}
-            >
-              {flashcardDueCount} cards due
             </button>
             <span aria-hidden="true" style={{ opacity: 0.35 }}>·</span>
             <button
@@ -257,9 +436,26 @@ export function HomeScreen({
               {docs.length} {docs.length === 1 ? "note" : "notes"} in vault
             </button>
           </div>
+
+          {goalAlerts.length > 0 ? (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, paddingTop: 2 }}>
+              {goalAlerts.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  className="ln-badge ln-badge--warning"
+                  style={{ cursor: "pointer", border: "1px solid var(--ln-color-border)" }}
+                  onClick={() => onNavigate("goals")}
+                >
+                  ⚠ {a.title}: {a.pct}% consistency — Open Goals →
+                </button>
+              ))}
+            </div>
+          ) : null}
         </header>
 
         {/* 2. Compact 7-Day Strip */}
+        {visibleSections.weekStrip !== false ? (
         <section
           aria-label="Upcoming 7 days"
           style={{
@@ -315,8 +511,10 @@ export function HomeScreen({
             </button>
           ))}
         </section>
+        ) : null}
 
         {/* 3. Hero Focus Row (2-column asymmetric: 1.5fr / 1fr) */}
+        {visibleSections.focusRow !== false ? (
         <div
           style={{
             display: "grid",
@@ -555,8 +753,123 @@ export function HomeScreen({
             </button>
           </section>
         </div>
+        ) : null}
+
+        {/* 3b. Everything at a Glance (Bird's-Eye Row) */}
+        {visibleSections.glance !== false ? (
+        <section
+          aria-label="Everything at a glance"
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+            gap: 12,
+          }}
+        >
+          {[
+            {
+              key: "goals",
+              label: "Goals & CART",
+              icon: Target,
+              value: overview.goalsCount > 0 ? `${overview.goalsCount} active` : "None yet",
+              meta: overview.goalsCount > 0 ? `${overview.goalsAvgPct}% roadmap avg` : "Add a goal →",
+              warn: goalAlerts.length > 0,
+              onClick: () => onNavigate("goals"),
+            },
+            {
+              key: "monitor",
+              label: "Attendance",
+              icon: Activity,
+              value: overview.attCount > 0 ? `${overview.attLowestPct}% min` : "No subjects",
+              meta:
+                overview.attBelowCount > 0
+                  ? `${overview.attBelowCount} below 75%`
+                  : overview.attCount > 0
+                    ? `${overview.attCount} tracked · safe`
+                    : "Track 75% →",
+              warn: overview.attBelowCount > 0,
+              onClick: () => onNavigate("monitor"),
+            },
+            {
+              key: "tasks",
+              label: "Tasks & Calendar",
+              icon: CalendarCheck,
+              value: `${tasks.filter((t) => !t.done).length} open`,
+              meta:
+                stats.overdue.length > 0
+                  ? `${stats.overdue.length} overdue`
+                  : `${tasks.filter((t) => t.done).length} completed`,
+              warn: stats.overdue.length > 0,
+              onClick: () => onNavigate("tasks"),
+            },
+            {
+              key: "lab",
+              label: "Lab & Systems",
+              icon: Server,
+              value: `${overview.vmCount} VMs`,
+              meta: `${overview.errCount} error ${overview.errCount === 1 ? "log" : "logs"}`,
+              warn: false,
+              onClick: () => onNavigate("lab"),
+            },
+          ].map((card) => {
+            const Icon = card.icon;
+            return (
+              <button
+                key={card.key}
+                type="button"
+                onClick={card.onClick}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "flex-start",
+                  gap: 6,
+                  padding: "14px 16px",
+                  textAlign: "left",
+                  background: "var(--ln-color-surface)",
+                  border: card.warn
+                    ? "1px solid var(--ln-color-warning-border)"
+                    : "1px solid var(--ln-color-border)",
+                  borderRadius: "var(--ln-radius-lg)",
+                  cursor: "pointer",
+                  color: "var(--ln-color-text-primary)",
+                }}
+              >
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    fontFamily: "var(--ln-font-mono)",
+                    fontSize: 10.5,
+                    letterSpacing: "0.04em",
+                    textTransform: "uppercase",
+                    color: "var(--ln-color-text-tertiary)",
+                  }}
+                >
+                  <Icon size={12} />
+                  {card.label}
+                </span>
+                <span style={{ fontSize: 16, fontWeight: 600, letterSpacing: "-0.01em" }}>
+                  {card.value}
+                </span>
+                <span
+                  style={{
+                    fontFamily: "var(--ln-font-mono)",
+                    fontSize: 11,
+                    color: card.warn
+                      ? "var(--ln-color-warning-text)"
+                      : "var(--ln-color-text-secondary)",
+                  }}
+                >
+                  {card.meta}
+                </span>
+              </button>
+            );
+          })}
+        </section>
+        ) : null}
 
         {/* 4. Recent Notes Grid */}
+        {visibleSections.recentNotes !== false ? (
         <section style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Recent notes</h2>
@@ -583,7 +896,21 @@ export function HomeScreen({
               }}
             >
               {recentDocs.map((doc) => {
-                const excerpt = stripMarkdown(doc.content);
+                const ext = (doc.contentPath ?? doc.title).split(".").pop()?.toLowerCase() ?? "";
+                const isBinary = /^(pdf|pptx|ppt|docx|doc|xlsx|xls|csv|png|jpg|jpeg|webp|svg)$/.test(ext);
+                const typeLabel =
+                  ext === "pdf"
+                    ? "PDF Document"
+                    : ext === "pptx" || ext === "ppt"
+                      ? "PowerPoint Deck"
+                      : ext === "docx" || ext === "doc"
+                        ? "Word Document"
+                        : ext === "xlsx" || ext === "xls" || ext === "csv"
+                          ? "Spreadsheet"
+                          : isBinary
+                            ? `${ext.toUpperCase()} File`
+                            : "";
+                const excerpt = isBinary ? typeLabel : stripMarkdown(doc.content);
                 const words = countWords(doc.content);
                 const folderName = doc.folderId ? folderMap.get(doc.folderId) : undefined;
                 return (
@@ -655,14 +982,17 @@ export function HomeScreen({
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "space-between",
+                        gap: 10,
                         fontFamily: "var(--ln-font-mono)",
                         fontSize: 11,
                         color: "var(--ln-color-text-tertiary)",
                       }}
                     >
-                      <span>{folderName || "Vault root"}</span>
-                      <span>
-                        {words} {words === 1 ? "word" : "words"}
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>
+                        {folderName || "Vault root"}
+                      </span>
+                      <span style={{ flex: "none" }}>
+                        {isBinary ? ext.toUpperCase() : `${words} ${words === 1 ? "word" : "words"}`}
                       </span>
                     </div>
                   </button>
@@ -671,6 +1001,46 @@ export function HomeScreen({
             </div>
           )}
         </section>
+        ) : null}
+
+        {/* 5. Knowledge Activity (Starred & Revisit) */}
+        {visibleSections.knowledge !== false && docs.length > 6 ? (
+          <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Revisit from vault</h2>
+              <span className="ln-stat-label" style={{ fontFamily: "var(--ln-font-mono)", fontSize: 11 }}>
+                {docs.filter((d) => d.starred).length} starred · {docs.length} total
+              </span>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 10 }}>
+              {[...docs.filter((d) => d.starred), ...docs.slice(6)]
+                .filter((d, i, arr) => arr.findIndex((x) => x.id === d.id) === i)
+                .slice(0, 4)
+                .map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    className="ln-card"
+                    style={{
+                      padding: "12px 14px",
+                      textAlign: "left",
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 8,
+                    }}
+                    onClick={() => onOpenDoc(d.id)}
+                  >
+                    <span style={{ fontSize: 13, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {formatDocTitle(d.title)}
+                    </span>
+                    <ArrowRight size={13} style={{ flex: "none", color: "var(--ln-color-text-tertiary)" }} />
+                  </button>
+                ))}
+            </div>
+          </section>
+        ) : null}
       </div>
     </div>
   );

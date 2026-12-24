@@ -214,7 +214,7 @@ export function StudyWorkspaceScreen({
     setStudyMinutesBySubject((m) => {
       const next = { ...m, [subjectId]: (m[subjectId] ?? 0) + pomoDurationMin };
       if (isDesktopRuntime()) {
-        backend.setSetting(`study_minutes:${workspaceId}`, JSON.stringify(next)).catch(() => {});
+        backend.setSetting(`study_minutes:${workspaceId}`, JSON.stringify(next)).catch(() => { });
       }
       return next;
     });
@@ -222,10 +222,10 @@ export function StudyWorkspaceScreen({
   }, [pomoRunning, pomoRemainingSec, pomoDurationMin, subjectId, workspaceId, onToast]);
 
   useEffect(() => {
-    if (!ytEmbed) return;
+    if (!ytEmbed || !pomoRunning) return;
     const t = window.setInterval(() => setYtElapsedSec((s) => s + 1), 1000);
     return () => window.clearInterval(t);
-  }, [ytEmbed]);
+  }, [ytEmbed, pomoRunning]);
 
   useEffect(() => {
     if (!isDesktopRuntime()) return;
@@ -234,7 +234,7 @@ export function StudyWorkspaceScreen({
       .then((raw) => {
         if (raw) setStudyMinutesBySubject(JSON.parse(raw) as Record<string, number>);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [workspaceId]);
 
   useEffect(() => {
@@ -259,7 +259,7 @@ export function StudyWorkspaceScreen({
         setYtEmbed(nextYt ? toYouTubeEmbed(nextYt) : null);
         setYtElapsedSec(0);
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       cancelled = true;
     };
@@ -273,7 +273,7 @@ export function StudyWorkspaceScreen({
           `study_session:${workspaceId}:${subjectId}`,
           JSON.stringify({ ytInput, notesText, scratchText }),
         )
-        .catch(() => {});
+        .catch(() => { });
     }, 500);
     return () => window.clearTimeout(timer);
   }, [workspaceId, subjectId, ytInput, notesText, scratchText]);
@@ -695,7 +695,7 @@ export function StudyWorkspaceScreen({
         >
           <BookOpen size={22} style={{ color: "var(--ln-color-text-tertiary)" }} />
           <p style={{ margin: 0, fontSize: 12 }}>
-            Click <strong>Open PDF</strong> to read a local textbook file side by side with your notes and AI assistant.
+            Click <strong>Open file</strong> to view a local PDF, PPTX, DOCX, XLSX, CSV, TXT, or MD file side by side with your notes and AI assistant.
           </p>
           {highlights.length > 0 ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
@@ -794,6 +794,8 @@ export function StudyWorkspaceScreen({
             alignItems: "center",
             gap: 4,
             flexWrap: "wrap",
+            maxHeight: 64,
+            overflowY: "auto",
             padding: "5px 10px",
             borderBottom: "1px solid var(--ln-color-border-subtle)",
             background: "var(--ln-color-surface-sunken)",
@@ -1198,43 +1200,61 @@ export function StudyWorkspaceScreen({
 
   return (
     <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0, padding: 14, gap: 10, background: "var(--ln-color-bg)" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", flex: "none" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <h1 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Study Workspace</h1>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "nowrap", overflowX: "auto", flex: "none" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flex: "none" }}>
+          <h1 style={{ margin: 0, fontSize: 16, fontWeight: 600, whiteSpace: "nowrap" }}>Study Workspace</h1>
           <select
             className="ln-select"
             aria-label="Study subject"
-            style={{ height: 28, fontSize: 12, paddingRight: 22 }}
+            style={{ height: 32, fontSize: 12.5, paddingRight: 24, width: "auto", maxWidth: 280 }}
             value={subjectId}
             onChange={(e) => setSubjectId(e.target.value)}
           >
             <option value="general">General session</option>
-            {folders.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
-              </option>
-            ))}
+            {(() => {
+              const byId = new Map(folders.map((f) => [f.id, f]));
+              const getPath = (id: string): string => {
+                const parts: string[] = [];
+                let cur = byId.get(id);
+                const seen = new Set<string>();
+                while (cur && !seen.has(cur.id)) {
+                  seen.add(cur.id);
+                  parts.unshift(cur.name);
+                  cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+                }
+                return parts.join(" / ");
+              };
+              return folders
+                .map((f) => ({ id: f.id, label: getPath(f.id) }))
+                .sort((a, b) => a.label.localeCompare(b.label))
+                .map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ));
+            })()}
           </select>
           <span
             className="ln-badge"
             title="Focus minutes logged for this subject"
-            style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
+            style={{ display: "inline-flex", alignItems: "center", gap: 4, whiteSpace: "nowrap", flex: "none" }}
           >
             <Timer size={11} />
             {studyMinutesBySubject[subjectId] ?? 0}m logged
           </span>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flex: "none" }}>
           <div
+            title="Pomodoro focus timer (also drives the [MM:SS] lecture timestamp counter while running)"
             style={{
               display: "inline-flex",
               alignItems: "center",
               gap: 4,
               padding: "2px 6px",
               borderRadius: "var(--ln-radius-md)",
-              border: "1px solid var(--ln-color-border)",
-              background: "var(--ln-color-surface)",
+              border: pomoRunning ? "1px solid var(--ln-color-accent)" : "1px solid var(--ln-color-border)",
+              background: pomoRunning ? "var(--ln-color-accent-subtle, var(--ln-color-surface))" : "var(--ln-color-surface)",
             }}
           >
             <button

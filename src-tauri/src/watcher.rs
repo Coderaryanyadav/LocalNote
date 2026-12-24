@@ -66,7 +66,7 @@ impl VaultWatcher {
                             .paths
                             .iter()
                             .any(|p| !should_ignore_path(&watch_root_check, p));
-                        if relevant && pending_since.is_none() {
+                        if relevant {
                             pending_since = Some(Instant::now());
                         }
                     }

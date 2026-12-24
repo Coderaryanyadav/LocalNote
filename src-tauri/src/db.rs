@@ -152,6 +152,8 @@ impl Database {
         tx.commit()?;
         crate::productivity::migrate_productivity(&mut conn)?;
         crate::versioning::migrate_versioning(&mut conn)?;
+        crate::monitoring::migrate_monitoring(&mut conn)?;
+        crate::goals::migrate_goals(&mut conn)?;
         Ok(())
     }
 
@@ -380,13 +382,19 @@ impl Database {
 
     pub fn delete_folder(&self, id: &str) -> AppResult<()> {
         let conn = self.conn.lock().expect("db mutex poisoned");
-        conn.execute("DELETE FROM folders WHERE id = ?1", params![id])?;
+        let affected = conn.execute("DELETE FROM folders WHERE id = ?1", params![id])?;
+        if affected == 0 {
+            return Err(AppError::NotFound(format!("folder '{id}' not found")));
+        }
         Ok(())
     }
 
     pub fn delete_workspace(&self, id: &str) -> AppResult<()> {
         let conn = self.conn.lock().expect("db mutex poisoned");
-        conn.execute("DELETE FROM workspaces WHERE id = ?1", params![id])?;
+        let affected = conn.execute("DELETE FROM workspaces WHERE id = ?1", params![id])?;
+        if affected == 0 {
+            return Err(AppError::NotFound(format!("workspace '{id}' not found")));
+        }
         Ok(())
     }
 
@@ -461,9 +469,9 @@ mod tests {
     #[test]
     fn initializes_and_migrates_idempotently() {
         let db = Database::open_in_memory().unwrap();
-        assert_eq!(db.schema_version().unwrap(), 4);
+        assert_eq!(db.schema_version().unwrap(), 6);
         db.run_migrations().unwrap();
-        assert_eq!(db.schema_version().unwrap(), 4);
+        assert_eq!(db.schema_version().unwrap(), 6);
     }
 
     #[test]

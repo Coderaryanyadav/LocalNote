@@ -58,8 +58,21 @@ function renderInline(
     }
     const linkMatch = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
     if (linkMatch) {
-      return (
-        <span className="md-link" key={index} title={linkMatch[2]}>
+      const href = linkMatch[2].trim();
+      const isSafe = /^(https?:|mailto:)/i.test(href);
+      return isSafe ? (
+        <a
+          className="md-link"
+          key={index}
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={href}
+        >
+          {linkMatch[1]}
+        </a>
+      ) : (
+        <span className="md-link" key={index} title={href}>
           {linkMatch[1]}
         </span>
       );
@@ -124,7 +137,7 @@ function renderBlocks(markdown: string, onOpenWikiLink?: (target: string) => voi
     const heading = line.match(/^(#{1,6})\s+(.*)$/);
     if (heading) {
       const level = heading[1].length;
-      const content = renderInline(heading[2]);
+      const content = renderInline(heading[2], onOpenWikiLink);
       if (level === 1) blocks.push(<h1 key={key++}>{content}</h1>);
       else if (level === 2) blocks.push(<h2 key={key++}>{content}</h2>);
       else blocks.push(<h3 key={key++}>{content}</h3>);
@@ -152,7 +165,7 @@ function renderBlocks(markdown: string, onOpenWikiLink?: (target: string) => voi
             <thead>
               <tr>
                 {header.map((cell, cellIndex) => (
-                  <th key={cellIndex}>{renderInline(cell)}</th>
+                  <th key={cellIndex}>{renderInline(cell, onOpenWikiLink)}</th>
                 ))}
               </tr>
             </thead>
@@ -160,7 +173,7 @@ function renderBlocks(markdown: string, onOpenWikiLink?: (target: string) => voi
               {bodyRows.map((row, rowIndex) => (
                 <tr key={rowIndex}>
                   {row.map((cell, cellIndex) => (
-                    <td key={cellIndex}>{renderInline(cell)}</td>
+                    <td key={cellIndex}>{renderInline(cell, onOpenWikiLink)}</td>
                   ))}
                 </tr>
               ))}

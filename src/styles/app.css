@@ -533,13 +533,13 @@ svg.lucide {
 }
 
 .rail {
-  width: 42px;
+  width: var(--ln-rail-width);
   flex: none;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  padding: 8px 0 10px;
+  gap: 4px;
+  padding: 12px 0 12px;
   background: var(--ln-color-surface-sunken);
   border-right: 1px solid var(--ln-color-border);
   z-index: 70;
@@ -612,17 +612,32 @@ svg.lucide {
 }
 
 .rail .rail-btn {
-  width: 32px;
-  height: 32px;
-  padding: 0;
+  width: 72px;
+  height: 54px;
+  padding: 6px 4px;
   border: 0;
-  border-radius: var(--ln-radius-md);
+  border-radius: 10px;
   background: transparent;
   color: var(--ln-color-text-tertiary);
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   transition: background var(--ln-duration-fast) var(--ln-ease-standard),
     color var(--ln-duration-fast) var(--ln-ease-standard);
+}
+
+.rail .rail-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.rail .rail-btn.is-active .rail-label {
+  font-weight: 600;
 }
 
 .rail .rail-btn:hover {
@@ -1409,7 +1424,8 @@ svg.lucide {
 .md-table td {
   padding: 7px 10px;
   border-bottom: 1px solid var(--ln-color-border-subtle);
-  white-space: nowrap;
+  white-space: normal;
+  word-break: break-word;
 }
 
 .md-table tr:last-child td {
@@ -1657,6 +1673,8 @@ svg.lucide {
   color: var(--ln-color-text);
   font-size: 12.5px;
   line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .ai-msg-assistant {
@@ -1845,6 +1863,7 @@ svg.lucide {
   width: 6px;
   height: 6px;
   border-radius: var(--ln-radius-full);
+  background: var(--ln-color-success-text, #16a34a);
   display: inline-block;
   flex: none;
 }
@@ -2078,13 +2097,13 @@ svg.lucide {
   }
 
   .explorer {
-    left: 48px;
+    left: var(--ln-rail-width);
     width: 280px !important;
   }
 
   .ai-panel {
     right: 0;
-    width: min(360px, calc(100vw - 48px)) !important;
+    width: min(360px, calc(100vw - var(--ln-rail-width))) !important;
   }
 
   .resize-handle {
@@ -2110,7 +2129,7 @@ svg.lucide {
   }
 
   .explorer {
-    width: min(280px, calc(100vw - 48px)) !important;
+    width: min(280px, calc(100vw - var(--ln-rail-width))) !important;
   }
 }
 

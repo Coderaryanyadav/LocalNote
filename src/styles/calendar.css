@@ -346,7 +346,7 @@
   border-bottom: 1px solid var(--ln-color-border);
   background: var(--ln-color-bg);
   flex: none;
-  padding-right: 8px;
+  padding-right: 0;
 }
 
 .cal-gutter-head {
@@ -404,7 +404,7 @@
   border-bottom: 1px solid var(--ln-color-border);
   background: var(--ln-color-surface-sunken);
   flex: none;
-  padding-right: 8px;
+  padding-right: 0;
   min-height: 28px;
 }
 
@@ -523,33 +523,34 @@
 
 .cal-event-block {
   position: absolute;
-  left: 3px;
-  right: 3px;
-  border-radius: 5px;
-  border: 1px solid color-mix(in srgb, var(--cat-color) 30%, transparent);
-  border-left: 3px solid var(--cat-color);
-  background: var(--cat-bg);
+  left: 6px;
+  right: 8px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--cat-color) 24%, transparent);
+  border-left: 4px solid var(--cat-color);
+  background: color-mix(in srgb, var(--cat-color) 10%, var(--ln-color-surface));
   color: var(--ln-color-text);
-  padding: 3px 6px 8px;
-  font-size: 11px;
-  line-height: 1.25;
+  padding: 6px 10px 8px;
+  font-size: 12px;
+  line-height: 1.3;
   overflow: hidden;
   cursor: grab;
   z-index: 3;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  box-shadow: var(--ln-shadow-xs);
-  transition: box-shadow var(--ln-duration-fast) var(--ln-ease-standard);
+  gap: 3px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  transition: box-shadow var(--ln-duration-fast) var(--ln-ease-standard), transform var(--ln-duration-fast) var(--ln-ease-standard);
 }
 
 .cal-event-block:hover {
-  z-index: 4;
+  z-index: 5;
   box-shadow: var(--ln-shadow-sm);
+  background: color-mix(in srgb, var(--cat-color) 14%, var(--ln-color-surface));
 }
 
 .cal-event-block.is-done {
-  opacity: 0.55;
+  opacity: 0.5;
 }
 
 .cal-event-block.is-done .cal-event-title {
@@ -557,14 +558,16 @@
 }
 
 .cal-event-title {
-  font-weight: var(--ln-weight-semibold);
+  font-weight: 600;
+  font-size: 12.5px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .cal-event-meta {
-  font-size: 10px;
+  font-family: var(--ln-font-mono);
+  font-size: 10.5px;
   color: var(--ln-color-text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -574,7 +577,7 @@
 .cal-event-top {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
 }
 

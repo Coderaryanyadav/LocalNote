@@ -109,10 +109,15 @@ function DocRow({
         <input
           className="ln-input"
           autoFocus
+          onFocus={(e) => e.currentTarget.select()}
           style={{ height: 22, fontSize: 12, padding: "0 6px" }}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          onBlur={() => setRenaming(false)}
+          onBlur={() => {
+            const trimmed = draft.trim();
+            if (trimmed && trimmed !== doc.title) onRename?.(doc.id, trimmed);
+            setRenaming(false);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Escape") setRenaming(false);
           }}

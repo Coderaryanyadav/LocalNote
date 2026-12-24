@@ -6,6 +6,7 @@ import {
   Layers,
   Search,
   Settings,
+  Target,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Tooltip } from "./Tooltip";
@@ -19,6 +20,10 @@ export type AppView =
   | "ai-lab"
   | "flashcards"
   | "study-workspace"
+  | "planner"
+  | "monitor"
+  | "lab"
+  | "goals"
   | "version-history"
   | "context-inspector"
   | "settings";
@@ -26,16 +31,18 @@ export type AppView =
 interface NavItem {
   id: AppView;
   label: string;
+  shortLabel: string;
   shortcut: string;
   icon: LucideIcon;
   matches: AppView[];
 }
 
 export const PRIMARY_NAV: NavItem[] = [
-  { id: "home", label: "Home", shortcut: "⌘1", icon: Home, matches: ["home"] },
+  { id: "home", label: "Home", shortLabel: "Home", shortcut: "⌘1", icon: Home, matches: ["home"] },
   {
     id: "workspace",
     label: "Workspace Editor",
+    shortLabel: "Notes",
     shortcut: "⌘2",
     icon: Files,
     matches: ["workspace", "graph", "version-history"],
@@ -43,23 +50,26 @@ export const PRIMARY_NAV: NavItem[] = [
   {
     id: "study-workspace",
     label: "Study Workspace",
+    shortLabel: "Study",
     shortcut: "⌘3",
     icon: BookOpen,
     matches: ["study-workspace"],
   },
   {
-    id: "flashcards",
-    label: "Flashcards",
+    id: "tasks",
+    label: "Calendar (Tasks · AI Planner)",
+    shortLabel: "Calendar",
     shortcut: "⌘4",
-    icon: Layers,
-    matches: ["flashcards"],
+    icon: CalendarCheck,
+    matches: ["tasks", "planner"],
   },
   {
-    id: "tasks",
-    label: "Tasks & Calendar",
+    id: "goals",
+    label: "Goals (CART · Monitor · Lab)",
+    shortLabel: "Goals",
     shortcut: "⌘5",
-    icon: CalendarCheck,
-    matches: ["tasks"],
+    icon: Target,
+    matches: ["goals", "monitor", "lab"],
   },
 ];
 
@@ -93,7 +103,8 @@ export function Rail({ activeView, onSelectView, onOpenSearch }: RailProps) {
                 data-nav={item.id}
                 onClick={() => onSelectView(item.id)}
               >
-                <Icon size={17} />
+                <Icon size={20} />
+                <span className="rail-label">{item.shortLabel}</span>
               </button>
             </Tooltip>
           );
@@ -112,7 +123,8 @@ export function Rail({ activeView, onSelectView, onOpenSearch }: RailProps) {
             data-nav="search"
             onClick={onOpenSearch}
           >
-            <Search size={17} />
+            <Search size={20} />
+            <span className="rail-label">Search</span>
           </button>
         </Tooltip>
         <Tooltip label="Settings (Vault · AI · Context)" shortcut="⌘," side="right">
@@ -124,7 +136,8 @@ export function Rail({ activeView, onSelectView, onOpenSearch }: RailProps) {
             data-nav="settings"
             onClick={() => onSelectView("settings")}
           >
-            <Settings size={17} />
+            <Settings size={20} />
+            <span className="rail-label">Settings</span>
           </button>
         </Tooltip>
       </div>

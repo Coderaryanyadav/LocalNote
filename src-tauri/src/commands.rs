@@ -526,7 +526,9 @@ pub fn rebuild_vault_index(
     let root_path = Path::new(&vault_root);
     let report = localnote_backend::rebuild_vault_index(&state.db, &workspace_id, root_path)
         .map_err(map_err)?;
-    let _ = replace_vault_watcher(&app, &state, &workspace_id, root_path.to_path_buf());
+    if let Err(err) = replace_vault_watcher(&app, &state, &workspace_id, root_path.to_path_buf()) {
+        eprintln!("[localnote] Vault watcher warning for {workspace_id}: {err:?}");
+    }
     Ok(report)
 }
 
@@ -746,7 +748,9 @@ pub fn open_vault_folder(
         svc.create(&id, trimmed_name, root).map_err(map_err)?
     };
     let report = localnote_backend::rebuild_vault_index(&state.db, &ws.id, root).map_err(map_err)?;
-    let _ = replace_vault_watcher(&app, &state, &ws.id, root.to_path_buf());
+    if let Err(err) = replace_vault_watcher(&app, &state, &ws.id, root.to_path_buf()) {
+        eprintln!("[localnote] Vault watcher warning for {}: {err:?}", ws.id);
+    }
     Ok((ws, report))
 }
 

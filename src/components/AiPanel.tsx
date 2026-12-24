@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Card } from "@openuidev/react-ui";
 import {
   Check,
   ChevronDown,
@@ -7,11 +8,23 @@ import {
   History,
   ListChecks,
   PanelRight,
+  Pencil,
   Plus,
   Send,
   Sparkles,
   Square,
+  Trash2,
 } from "lucide-react";
+import { MarkdownPreview } from "./MarkdownPreview";
+
+/** Ensures inline headings/lists emitted by small local models render as clean blocks. */
+function normalizeAiMarkdown(raw: string): string {
+  return raw
+    .replace(/\s+(#{1,4}\s+)/g, "\n\n$1")
+    .replace(/\s+\*\s+\*\*/g, "\n- **")
+    .replace(/\s+(\d+\.\s+\*\*)/g, "\n$1")
+    .trim();
+}
 import type {
   Conversation,
   ModelOption,
@@ -48,6 +61,8 @@ interface AiPanelProps {
   activeConversationId: string;
   onSelectConversation: (id: string) => void;
   onNewConversation: () => void;
+  onRenameConversation?: (id: string, title: string) => void;
+  onDeleteConversation?: (id: string) => void;
   onSendMessage: (text: string) => void;
   activeDocTitle: string;
   aiOnline?: boolean;
@@ -102,6 +117,8 @@ export function AiPanel({
   activeConversationId,
   onSelectConversation,
   onNewConversation,
+  onRenameConversation,
+  onDeleteConversation,
   onSendMessage,
   activeDocTitle,
   aiOnline = false,
@@ -117,6 +134,8 @@ export function AiPanel({
   const [input, setInput] = useState("");
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [historyMenuOpen, setHistoryMenuOpen] = useState(false);
+  const [editingChatId, setEditingChatId] = useState<string | null>(null);
+  const [editingChatTitle, setEditingChatTitle] = useState("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
 
@@ -263,26 +282,98 @@ export function AiPanel({
                 <div className="ln-menu-label">Conversation history</div>
                 {conversations.map((item) => {
                   const active = item.id === conversation?.id;
+                  const isEditing = editingChatId === item.id;
                   return (
-                    <button
+                    <div
                       key={item.id}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={active}
-                      className="ln-menu-item"
-                      data-testid={`conversation-${item.id}`}
-                      onClick={() => {
-                        onSelectConversation(item.id);
-                        setHistoryMenuOpen(false);
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 4,
+                        padding: "2px 4px",
+                        borderRadius: "var(--ln-radius-sm)",
+                        background: active ? "var(--ln-color-surface-sunken)" : "transparent",
                       }}
                     >
-                      <History size={14} />
-                      <span className="menu-item-text">
-                        <span className="menu-item-title">{item.title}</span>
-                        <span className="menu-item-desc">{item.updatedLabel}</span>
-                      </span>
-                      {active ? <Check size={15} className="menu-check" /> : null}
-                    </button>
+                      {isEditing ? (
+                        <form
+                          style={{ display: "flex", alignItems: "center", gap: 4, flex: 1, padding: "2px 4px" }}
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const next = editingChatTitle.trim();
+                            if (next && onRenameConversation) onRenameConversation(item.id, next);
+                            setEditingChatId(null);
+                          }}
+                        >
+                          <input
+                            className="ln-input"
+                            style={{ height: 26, fontSize: 12, flex: 1, minWidth: 0 }}
+                            value={editingChatTitle}
+                            onChange={(e) => setEditingChatTitle(e.target.value)}
+                            autoFocus
+                            onKeyDown={(e) => {
+                              if (e.key === "Escape") setEditingChatId(null);
+                            }}
+                          />
+                          <button type="submit" className="ln-btn ln-btn--primary ln-btn--icon ln-btn--sm" style={{ width: 24, height: 24 }} aria-label="Save title">
+                            <Check size={12} />
+                          </button>
+                        </form>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={active}
+                            className="ln-menu-item"
+                            style={{ flex: 1, minWidth: 0, background: "transparent" }}
+                            data-testid={`conversation-${item.id}`}
+                            onClick={() => {
+                              onSelectConversation(item.id);
+                              setHistoryMenuOpen(false);
+                            }}
+                          >
+                            <History size={14} />
+                            <span className="menu-item-text">
+                              <span className="menu-item-title">{item.title}</span>
+                              <span className="menu-item-desc">{item.updatedLabel}</span>
+                            </span>
+                            {active ? <Check size={14} className="menu-check" /> : null}
+                          </button>
+                          {onRenameConversation ? (
+                            <button
+                              type="button"
+                              className="ln-btn ln-btn--ghost ln-btn--icon ln-btn--sm"
+                              style={{ width: 24, height: 24, flex: "none" }}
+                              title="Rename chat"
+                              aria-label="Rename chat"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingChatId(item.id);
+                                setEditingChatTitle(item.title);
+                              }}
+                            >
+                              <Pencil size={12} />
+                            </button>
+                          ) : null}
+                          {onDeleteConversation && conversations.length > 1 ? (
+                            <button
+                              type="button"
+                              className="ln-btn ln-btn--ghost ln-btn--icon ln-btn--sm"
+                              style={{ width: 24, height: 24, flex: "none", color: "var(--ln-color-text-tertiary)" }}
+                              title="Delete chat"
+                              aria-label="Delete chat"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onDeleteConversation(item.id);
+                              }}
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          ) : null}
+                        </>
+                      )}
+                    </div>
                   );
                 })}
                 <div className="ln-menu-sep" />
@@ -344,19 +435,19 @@ export function AiPanel({
             >
               {aiLoading ? "Loading…" : "Load model"}
             </button>
-          ) : (
+          ) : aiOnline ? (
             <span
               className="ln-badge"
               style={{
                 marginLeft: "auto",
                 background: "rgba(22, 163, 74, 0.14)",
-                color: "#15803d",
+                color: "var(--ln-color-success-text)",
                 borderColor: "rgba(22, 163, 74, 0.45)",
               }}
             >
               ● Ready
             </span>
-          )}
+          ) : null}
         </div>
         <div className="ai-context-detail">
           <FileText size={12} />
@@ -379,7 +470,9 @@ export function AiPanel({
                 <span>{aiOnline ? "Local Assistant" : "Assistant"}</span>
                 {message.isPreview ? <span className="ln-badge">Sample</span> : null}
               </div>
-              <p className="ai-msg-text">{message.content}</p>
+              <Card className="ai-msg-text" style={{ padding: "10px 12px", fontSize: 13.5, lineHeight: 1.6 }}>
+                <MarkdownPreview content={normalizeAiMarkdown(message.content)} />
+              </Card>
               {message.undoEdit && onUndoAiEdit ? (
                 <div style={{ marginTop: 6 }}>
                   <button

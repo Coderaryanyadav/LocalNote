@@ -46,10 +46,14 @@ export function VaultLauncher({
 
   return (
     <div
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && canClose && onClose) onClose();
+      }}
       style={{
         position: "fixed",
         inset: 0,
-        zIndex: 100,
+        zIndex: 300,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",

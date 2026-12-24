@@ -15,6 +15,7 @@ import {
   RotateCcw,
   Search,
   Settings2,
+  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -36,8 +37,9 @@ import {
 import { clamp, usePersistentState } from "../../lib/hooks";
 import { getLucideIcon, IconPicker } from "../IconPicker";
 import { ResizeHandle } from "../ResizeHandle";
+import { EisenhowerMatrixView } from "./EisenhowerMatrixView";
 
-type CalendarView = "day" | "week" | "month" | "agenda";
+type CalendarView = "day" | "week" | "month" | "matrix";
 type OverviewKey = "all" | "today" | "upcoming" | "overdue" | "completed" | "unscheduled";
 
 interface TasksCalendarScreenProps {
@@ -52,6 +54,7 @@ interface TasksCalendarScreenProps {
   onDeleteTask: (id: string) => void;
   onOpenDoc: (id: string) => void;
   onOpenCase: (projectId: string) => void;
+  onOpenPlanner?: () => void;
 }
 
 const HOUR_HEIGHT = 52;
@@ -188,6 +191,7 @@ export function TasksCalendarScreen({
   onDeleteTask,
   onOpenDoc,
   onOpenCase,
+  onOpenPlanner,
 }: TasksCalendarScreenProps) {
   const {
     layout,
@@ -291,7 +295,7 @@ export function TasksCalendarScreen({
       } else if (k === "m") {
         setView("month");
       } else if (k === "a") {
-        setView("agenda");
+        setView("matrix");
       } else if (e.key === "ArrowLeft") {
         navigatePeriod(-1);
       } else if (e.key === "ArrowRight") {
@@ -300,7 +304,7 @@ export function TasksCalendarScreen({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [editMode, libraryOpen, iconPickerWidgetId, modalDraft, persistCurrent]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [editMode, libraryOpen, iconPickerWidgetId, modalDraft, persistCurrent, view, selectedDate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function cancelLongPress() {
     if (longPressTimerRef.current) {
@@ -682,7 +686,7 @@ export function TasksCalendarScreen({
         onClick={() => {
           setOverview(key);
           if (key === "overdue" || key === "unscheduled" || key === "completed") {
-            setView("agenda");
+            setView("matrix");
           } else if (key === "today") {
             goToday();
           }
@@ -1046,18 +1050,6 @@ export function TasksCalendarScreen({
 
             <select
               className="ln-select cal-filter-select"
-              aria-label="Filter by project"
-              value={filterCase}
-              onChange={(e) => setFilterCase(e.target.value)}
-            >
-              <option value="">All projects</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
-
-            <select
-              className="ln-select cal-filter-select"
               aria-label="Filter by person"
               value={filterAssignee}
               onChange={(e) => setFilterAssignee(e.target.value)}
@@ -1158,10 +1150,7 @@ export function TasksCalendarScreen({
                 </div>
               </div>
             ) : (
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 2px" }}>
-                <span className="ln-stat-label" style={{ fontSize: 10 }}>
-                  Hold any widget to rearrange
-                </span>
+              <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", padding: "0 2px" }}>
                 <button
                   type="button"
                   className="ln-btn ln-btn--ghost ln-btn--sm"
@@ -1311,6 +1300,16 @@ export function TasksCalendarScreen({
           </div>
 
           <div className="cal-toolbar-right">
+            {onOpenPlanner ? (
+              <button
+                type="button"
+                className="ln-btn ln-btn--secondary ln-btn--sm"
+                onClick={onOpenPlanner}
+              >
+                <Sparkles size={13} />
+                <span>AI Planner</span>
+              </button>
+            ) : null}
             <div className="cal-search">
               <Search size={13} />
               <input
@@ -1322,7 +1321,7 @@ export function TasksCalendarScreen({
             </div>
 
             <div className="ln-tabs" role="tablist" aria-label="Calendar view">
-              {(["day", "week", "month", "agenda"] as CalendarView[]).map((v) => (
+              {(["day", "week", "month", "matrix"] as CalendarView[]).map((v) => (
                 <button
                   key={v}
                   type="button"
@@ -1331,7 +1330,7 @@ export function TasksCalendarScreen({
                   className={`ln-tab${view === v ? " is-active" : ""}`}
                   onClick={() => setView(v)}
                 >
-                  {v[0].toUpperCase() + v.slice(1)}
+                  {v === "matrix" ? "To-Do" : v[0].toUpperCase() + v.slice(1)}
                 </button>
               ))}
             </div>
@@ -1703,7 +1702,19 @@ export function TasksCalendarScreen({
         ) : null}
 
         {/* ---------- AGENDA VIEW ---------- */}
-        {view === "agenda" ? (
+        {view === "matrix" ? (
+          <EisenhowerMatrixView
+            tasks={filteredTasks}
+            selectedDate={selectedDate}
+            onAddTask={onAddTask}
+            onUpdateTask={onUpdateTask}
+            onToggleTask={onToggleTask}
+            onDeleteTask={onDeleteTask}
+            onEditTask={openEditModal}
+          />
+        ) : null}
+
+        {false ? (
           <div className="cal-agenda">
             {agendaGroups.overdueList.length > 0 ? (
               <section className="cal-agenda-group">
