@@ -922,34 +922,45 @@ export default function App() {
       const target = tasks.find((t) => t.id === id);
       toggleTask(id);
       if (!target || !isDesktopRuntime() || !workspaceId) return;
-      const goalTag = (target.attachments ?? []).find((a) => a.startsWith("goal:"));
-      if (!goalTag) return;
-      const goalTitle = goalTag.slice("goal:".length).trim();
-      const prefix = `${goalTitle}: `;
-      const topicTitle = target.title.startsWith(prefix)
-        ? target.title.slice(prefix.length).trim()
-        : target.title.trim();
+      const attachments = target.attachments ?? [];
+      const goalIdTag = attachments.find((a) => a.startsWith("goal-id:"));
+      const goalItemTag = attachments.find((a) => a.startsWith("goal-item:"));
+      const goalTag = attachments.find((a) => a.startsWith("goal:"));
+      if (!goalIdTag && !goalTag) return;
+      const goalId = goalIdTag ? goalIdTag.slice("goal-id:".length).trim() : null;
+      const goalItemId = goalItemTag ? goalItemTag.slice("goal-item:".length).trim() : null;
+      const goalTitle = goalTag ? goalTag.slice("goal:".length).trim() : "";
+      const prefix = goalTitle ? `${goalTitle}: ` : "";
+      const topicTitle =
+        prefix && target.title.startsWith(prefix)
+          ? target.title.slice(prefix.length).trim()
+          : target.title.trim();
       const nextDone = !target.done;
       backend
         .getSetting(`goals_data:${workspaceId}`)
         .then((raw) => {
           if (!raw) return;
           const parsed = JSON.parse(raw) as {
+            id?: string;
             title: string;
-            items: { title: string; status: string; cartConcept: boolean; cartAnswer: boolean; cartRevision: boolean; cartTest: boolean }[];
+            items: { id?: string; title: string; status: string; cartConcept: boolean; cartAnswer: boolean; cartRevision: boolean; cartTest: boolean }[];
             logs?: { id: string; logDate: string; subLabel: string; status: string; actualHours: number }[];
           }[];
           const updated = parsed.map((g) => {
-            if (g.title !== goalTitle) return g;
-            const items = g.items.map((it) =>
-              it.title.trim().toLowerCase() !== topicTitle.toLowerCase()
+            const matchesGoal = goalId ? g.id === goalId : g.title === goalTitle;
+            if (!matchesGoal) return g;
+            const items = g.items.map((it) => {
+              const matchesItem = goalItemId
+                ? it.id === goalItemId
+                : it.title.trim().toLowerCase() === topicTitle.toLowerCase();
+              return !matchesItem
                 ? it
                 : {
                     ...it,
                     status: nextDone ? "completed" : "not_started",
                     ...(nextDone ? { cartConcept: true, cartAnswer: true, cartRevision: true, cartTest: true } : {}),
-                  },
-            );
+                  };
+            });
             const logs = nextDone
               ? [
                   {
@@ -1537,13 +1548,23 @@ export default function App() {
                   <GoalsScreen
                     workspaceId={workspaceId}
                     selectedModelId={selectedModelId}
-                    onScheduleTasks={(scheduled) => {
+                    onScheduleTasks={(scheduled, replaceGoalId) => {
+                      if (replaceGoalId) {
+                        const idTag = `goal-id:${replaceGoalId}`;
+                        tasks
+                          .filter((t) => !t.done && (t.attachments ?? []).includes(idTag))
+                          .forEach((t) => deleteTask(t.id));
+                      }
                       scheduled.forEach((t) => addTask(t));
                     }}
-                    onDeleteGoalTasks={(goalTitle) => {
-                      const tag = `goal:${goalTitle}`;
+                    onDeleteGoalTasks={(goalTitle, goalId) => {
+                      const titleTag = `goal:${goalTitle}`;
+                      const idTag = goalId ? `goal-id:${goalId}` : null;
                       tasks
-                        .filter((t) => (t.attachments ?? []).includes(tag))
+                        .filter((t) => {
+                          const att = t.attachments ?? [];
+                          return (idTag && att.includes(idTag)) || att.includes(titleTag);
+                        })
                         .forEach((t) => deleteTask(t.id));
                     }}
                     onCreateGoalFolders={(goalFolder, subFolders) => {

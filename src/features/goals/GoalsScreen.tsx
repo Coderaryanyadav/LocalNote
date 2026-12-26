@@ -83,8 +83,8 @@ function goalStats(goal: GoalRecord) {
 interface GoalsScreenProps {
   workspaceId: string;
   selectedModelId?: string | null;
-  onScheduleTasks?: (tasks: Omit<TaskItem, "id">[]) => void;
-  onDeleteGoalTasks?: (goalTitle: string) => void;
+  onScheduleTasks?: (tasks: Omit<TaskItem, "id">[], replaceGoalId?: string) => void;
+  onDeleteGoalTasks?: (goalTitle: string, goalId?: string) => void;
   onCreateGoalFolders?: (goalFolder: string, subFolders: string[]) => void;
   onToast?: (msg: string) => void;
 }
@@ -233,8 +233,9 @@ export function GoalsScreen({
                           return;
                         }
                         const deletedTitle = activeGoal.title;
-                        persist(goals.filter((g) => g.id !== activeGoal.id));
-                        onDeleteGoalTasks?.(deletedTitle);
+                        const deletedId = activeGoal.id;
+                        persist(goals.filter((g) => g.id !== deletedId));
+                        onDeleteGoalTasks?.(deletedTitle, deletedId);
                         setSelectedId(null);
                         setConfirmDelete(false);
                         onToast?.(`Deleted goal “${deletedTitle}” and its Calendar blocks.`);
@@ -287,7 +288,7 @@ export function GoalsScreen({
                         ],
                       };
                     });
-                    onScheduleTasks(tasks);
+                    onScheduleTasks(tasks, activeGoal.id);
                     onToast?.(`Rebalanced ${tasks.length} pending topics onto your Calendar.`);
                   }}
                 >
