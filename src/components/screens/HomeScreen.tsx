@@ -805,7 +805,7 @@ export function HomeScreen({
 
               <button
                 type="button"
-                onClick={() => onNavigate("goals")}
+                onClick={() => onNavigate(activeGoalNext ? "study" : "goals")}
                 className="ln-list-row"
                 style={{ padding: "10px 12px" }}
               >
@@ -816,7 +816,9 @@ export function HomeScreen({
                       {activeGoalNext ? activeGoalNext.topicTitle : "Active Goal"}
                     </span>
                     <span style={{ fontSize: 11, color: "var(--ln-color-text-tertiary)" }}>
-                      {activeGoalNext ? activeGoalNext.goalTitle : "Set up your next goal"}
+                      {activeGoalNext
+                        ? `${activeGoalNext.goalTitle}${activeGoalNext.groupName ? ` · ${activeGoalNext.groupName}` : ""}`
+                        : "Set up your next goal"}
                     </span>
                   </span>
                 </span>
@@ -828,7 +830,7 @@ export function HomeScreen({
                     flex: "none",
                   }}
                 >
-                  {activeGoalNext ? "Resume →" : "Start →"}
+                  {activeGoalNext ? "Start Session →" : "Start →"}
                 </span>
               </button>
 

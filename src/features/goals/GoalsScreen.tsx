@@ -99,7 +99,7 @@ export function GoalsScreen({
 }: GoalsScreenProps) {
   const [goals, setGoals] = useState<GoalRecord[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [tab, setTab] = useState<"roadmap" | "ltm" | "reflections">("roadmap");
+  const [tab, setTab] = useState<"roadmap" | "ltm" | "reflections" | "review">("roadmap");
   const [showNew, setShowNew] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
   const [draftTitle, setDraftTitle] = useState("");
@@ -304,6 +304,12 @@ export function GoalsScreen({
                 <button type="button" className={`ln-tab${tab === "reflections" ? " is-active" : ""}`} onClick={() => setTab("reflections")}>
                   Reflections
                 </button>
+                <button type="button" className={`ln-tab${tab === "review" ? " is-active" : ""}`} onClick={() => setTab("review")}>
+                  Weekly Review{(() => {
+                    const n = activeGoal.items.filter((i) => i.cartConcept && (!i.cartRevision || !i.cartTest)).length;
+                    return n > 0 ? ` (${n})` : "";
+                  })()}
+                </button>
               </div>
             </div>
           </div>
@@ -319,20 +325,47 @@ export function GoalsScreen({
             const daysLeft = activeGoal.targetDate
               ? Math.ceil((new Date(`${activeGoal.targetDate}T23:59:59`).getTime() - Date.now()) / 86400000)
               : null;
+            const remainingMins = activeGoal.items
+              .filter((i) => i.status !== "completed")
+              .reduce((sum, i) => sum + (i.estimatedMins || 45), 0);
+            const remainingHrs = remainingMins / 60;
+            const requiredPerDay = daysLeft && daysLeft > 0 ? remainingHrs / daysLeft : remainingHrs;
+            const behindPace = activeGoal.dailyTargetHours > 0 && requiredPerDay > activeGoal.dailyTargetHours + 0.05;
+            const projectedDays = activeGoal.dailyTargetHours > 0 ? Math.ceil(remainingHrs / activeGoal.dailyTargetHours) : null;
+            const projectedDate = projectedDays !== null
+              ? new Date(Date.now() + projectedDays * 86400000).toLocaleDateString(undefined, { month: "short", day: "numeric" })
+              : null;
             return (
               <div className="ln-card" style={{ padding: 18, display: "grid", gridTemplateColumns: "minmax(0, 1.3fr) minmax(0, 1fr)", gap: 20, alignItems: "center" }}>
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                    <span style={{ fontSize: 12.5, fontWeight: 600 }}>CART Mastery Breakdown</span>
-                    {daysLeft !== null ? (
-                      <span
-                        className={`ln-badge${daysLeft <= 3 ? " ln-badge--warning" : " ln-badge--accent"}`}
-                        style={{ fontFamily: "var(--ln-font-mono)" }}
-                      >
-                        {daysLeft > 0 ? `${daysLeft}d left` : daysLeft === 0 ? "Due today" : `${Math.abs(daysLeft)}d overdue`}
-                      </span>
-                    ) : null}
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                    <span style={{ fontSize: 12.5, fontWeight: 600 }}>CART Mastery &amp; Pace</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      {remainingMins > 0 ? (
+                        <span
+                          className={`ln-badge${behindPace ? " ln-badge--warning" : " ln-badge--accent"}`}
+                          style={{ fontFamily: "var(--ln-font-mono)" }}
+                        >
+                          {behindPace
+                            ? `Behind · ${requiredPerDay.toFixed(1)}h/d needed`
+                            : `On Track · ${requiredPerDay.toFixed(1)}h/d`}
+                        </span>
+                      ) : null}
+                      {daysLeft !== null ? (
+                        <span
+                          className={`ln-badge${daysLeft <= 3 ? " ln-badge--warning" : " ln-badge--accent"}`}
+                          style={{ fontFamily: "var(--ln-font-mono)" }}
+                        >
+                          {daysLeft > 0 ? `${daysLeft}d left` : daysLeft === 0 ? "Due today" : `${Math.abs(daysLeft)}d overdue`}
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
+                  {projectedDate && remainingMins > 0 ? (
+                    <div className="ln-stat-label" style={{ fontFamily: "var(--ln-font-mono)" }}>
+                      {remainingHrs.toFixed(1)}h remaining · Projected finish: {projectedDate} (at {activeGoal.dailyTargetHours}h/day)
+                    </div>
+                  ) : null}
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
                     {[
                       { label: "Concept", count: cCount },
@@ -627,6 +660,104 @@ export function GoalsScreen({
               ))}
             </div>
           ) : null}
+
+          {tab === "review" ? (() => {
+            const weekAgoIso = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+            const weekLogs = activeGoal.logs.filter((l) => l.logDate >= weekAgoIso);
+            const weekHours = weekLogs.reduce((s, l) => s + (l.actualHours || 0), 0);
+            const weekTarget = (activeGoal.dailyTargetHours || 1) * 7;
+            const weekDone = weekLogs.filter((l) => l.status === "done").length;
+            const weekMissed = weekLogs.filter((l) => l.status === "missed").length;
+            const needsRevision = activeGoal.items.filter(
+              (i) => i.cartConcept && (!i.cartRevision || !i.cartTest),
+            );
+            return (
+              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12 }}>
+                  <div className="ln-card" style={{ padding: 14 }}>
+                    <div className="ln-stat-label">Hours This Week</div>
+                    <div style={{ fontSize: 22, fontWeight: 600, fontFamily: "var(--ln-font-mono)", marginTop: 4 }}>
+                      {weekHours.toFixed(1)}h <span className="ln-stat-label">/ {weekTarget.toFixed(1)}h</span>
+                    </div>
+                  </div>
+                  <div className="ln-card" style={{ padding: 14 }}>
+                    <div className="ln-stat-label">Weekly Sessions</div>
+                    <div style={{ fontSize: 22, fontWeight: 600, fontFamily: "var(--ln-font-mono)", marginTop: 4 }}>
+                      {weekDone} done <span className="ln-stat-label">· {weekMissed} missed</span>
+                    </div>
+                  </div>
+                  <div className="ln-card" style={{ padding: 14 }}>
+                    <div className="ln-stat-label">Needs Revision (C → R/T)</div>
+                    <div style={{ fontSize: 22, fontWeight: 600, fontFamily: "var(--ln-font-mono)", marginTop: 4 }}>
+                      {needsRevision.length}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="ln-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 600 }}>Revision &amp; Self-Test Queue</div>
+                  {needsRevision.length === 0 ? (
+                    <div className="ln-stat-label">
+                      No topics stuck in Concept. Every learned topic is revised and tested!
+                    </div>
+                  ) : (
+                    needsRevision.map((it) => (
+                      <div
+                        key={it.id}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 10,
+                          padding: "8px 0",
+                          borderTop: "1px solid var(--ln-color-border-subtle)",
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontSize: 13, fontWeight: 500 }}>{it.title}</div>
+                          <div className="ln-stat-label">{it.groupName} · {it.estimatedMins}m</div>
+                        </div>
+                        <div style={{ display: "flex", gap: 6 }}>
+                          {!it.cartRevision ? (
+                            <button
+                              type="button"
+                              className="ln-btn ln-btn--secondary ln-btn--sm"
+                              style={{ height: 26, fontSize: 11.5 }}
+                              onClick={() =>
+                                updateGoal(activeGoal.id, (g) => ({
+                                  ...g,
+                                  items: g.items.map((x) => (x.id === it.id ? { ...x, cartRevision: true } : x)),
+                                }))
+                              }
+                            >
+                              Mark Revised
+                            </button>
+                          ) : null}
+                          {!it.cartTest ? (
+                            <button
+                              type="button"
+                              className="ln-btn ln-btn--primary ln-btn--sm"
+                              style={{ height: 26, fontSize: 11.5 }}
+                              onClick={() =>
+                                updateGoal(activeGoal.id, (g) => ({
+                                  ...g,
+                                  items: g.items.map((x) =>
+                                    x.id === it.id ? { ...x, cartTest: true, status: "completed" } : x,
+                                  ),
+                                }))
+                              }
+                            >
+                              Mark Tested
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            );
+          })() : null}
         </div>
       </div>
     );
